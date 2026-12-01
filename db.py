@@ -1307,7 +1307,9 @@ def toggle_set_completion(se_id: int, set_num: int) -> dict:
             weight = se["weight_setting"] if se["weight_setting"] else se["weight_low_load"]
         default_reps = 25 if mode == "low" else 10
         reps = se["reps"] or se["session_rep_count"] or default_reps
-        exp = round((weight or 1) * reps * completed_count)
+        unilateral_type = se.get("unilateral_type")
+        effective_count = (completed_count / 2) if unilateral_type else completed_count
+        exp = round((weight or 1) * reps * effective_count)
 
         # Check progressive overload criteria
         reps_val = se.get("reps") or 0
@@ -2213,7 +2215,9 @@ def recalculate_all_exp(session_id: int) -> dict:
             else:
                 weight = se["weight_setting"] or se["weight_low_load"]
 
-            exp = round((weight or 1) * reps * completed_count)
+            unilateral_type = se.get("unilateral_type")
+            effective_count = (completed_count / 2) if unilateral_type else completed_count
+            exp = round((weight or 1) * reps * effective_count)
             cur.execute(
                 "UPDATE session_exercises SET exp_earned = %s WHERE id = %s",
                 (exp, se["id"])
