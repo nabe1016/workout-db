@@ -2208,12 +2208,14 @@ def recalculate_all_exp(session_id: int) -> dict:
             completions = {i: bool(se.get(f"set{i}_completed")) for i in range(1, 11)}
             completed_count = sum(1 for v in completions.values() if v)
 
-            if bw_ratio:
+            w_high = se["weight_setting"]
+            w_low = se["weight_low_load"]
+            if bw_ratio and not w_high and not w_low:
                 weight = round(body_weight * float(bw_ratio), 1)
             elif mode == "low":
-                weight = se["weight_low_load"] or se["weight_setting"]
+                weight = w_low or w_high
             else:
-                weight = se["weight_setting"] or se["weight_low_load"]
+                weight = w_high or w_low
 
             unilateral_type = se.get("unilateral_type")
             effective_count = (completed_count / 2) if unilateral_type else completed_count
