@@ -78,7 +78,7 @@
       </div>
       <div class="col-4" style="border-right:0.5px solid var(--sep);">
         <div class="stat-block">
-          <div class="stat-value" style="color:var(--teal);">{{ exercises | length }}</div>
+          <div class="stat-value" style="color:var(--teal);">{{ exercises | rejectattr('skipped', 'equalto', True) | list | length }}</div>
           <div class="stat-label">種目</div>
         </div>
       </div>
