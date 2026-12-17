@@ -45,6 +45,9 @@ def run_migrations():
 run_migrations()
 db.ensure_schema()
 
+from api.v1 import bp as api_v1_bp
+app.register_blueprint(api_v1_bp)
+
 # body_part → card background tint  (上肢 / 下肢 / 体幹)
 _CATEGORY_BG = {
     "上肢": "rgba(10,132,255,0.16)",   # blue
