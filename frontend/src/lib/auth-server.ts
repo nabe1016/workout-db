@@ -24,6 +24,8 @@ function sha256(s: string): Buffer {
 export function verifyPassword(input: string): boolean {
   // production: fail-close — require APP_PASSWORD to be configured
   if (!APP_PASSWORD) return !IS_PRODUCTION;
+  // production: also require AUTH_SECRET — without it Cookie is useless anyway
+  if (IS_PRODUCTION && !AUTH_SECRET) return false;
   return timingSafeEqual(sha256(input), sha256(APP_PASSWORD));
 }
 

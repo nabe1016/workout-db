@@ -36,6 +36,11 @@ if cur.fetchone()[0] == 0:
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 import db as appdb
+
+# Run db.py column migrations (IF NOT EXISTS — idempotent)
+appdb.ensure_schema()
+print("ensure_schema() complete")
+
 appdb.seed_volleyball_program()
 print("Seeded Volleyball Performance v1.0 my-sets")
 
