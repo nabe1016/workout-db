@@ -206,6 +206,94 @@ Toggle one set on/off for a session exercise.
 
 ---
 
+### POST /api/v1/sessions
+Create a new session from a routine.
+
+**Body** `{"my_set_id": 1}`  
+**Response** `{"session": {"id": 99, "session_date": "2026-12-18", ...}, "exercises": [...]}`  
+**Status** `201 Created`
+
+---
+
+### DELETE /api/v1/sessions/:id
+Delete a session and all its exercises.
+
+**Response** `{"ok": true, "deleted_id": 99}`
+
+---
+
+### POST /api/v1/sessions/:id/finish
+Finish a session, recalculate EXP, and generate advice.
+
+**Response**
+```json
+{
+  "session_id": 99,
+  "total_exp": 3200,
+  "category_exp": {"上肢": 800, "下肢": 2400, "体幹": 0},
+  "intensity": "medium",
+  "advice": [{"type": "...", "message": "..."}],
+  "overload_tips": [{"exercise_name": "...", "suggestion": "..."}]
+}
+```
+
+---
+
+### GET /api/v1/sessions/:id/advice
+Get generated advice for a finished session (read-only, no recalculation).
+
+**Response** `{"advice": [...], "intensity": "medium", "overload_tips": [...]}`
+
+---
+
+### GET /api/v1/exercises/prs
+Personal records, optionally filtered by body part.
+
+**Query params**: `?body_part=下肢`  
+**Response** `{"records": [{"exercise_name": "...", "best_1rm": 100, "body_part": "下肢"}]}`
+
+---
+
+### DELETE /api/v1/body-metrics/:date
+Delete a body weight record by date (format: `YYYY-MM-DD`).
+
+**Response** `{"ok": true, "deleted_date": "2026-12-16"}`
+
+---
+
+### POST /api/v1/routines
+Create a new routine.
+
+**Body** `{"name": "DAY A", "location": "gym", "description": ""}`  
+**Response** `{"routine": {...}, "exercises": []}`  
+**Status** `201 Created`
+
+---
+
+### PUT /api/v1/routines/:id
+Update a routine's name or description.
+
+**Body** `{"name": "DAY A revised", "description": "..."}`  
+**Response** `{"routine": {...}, "exercises": [...]}`
+
+---
+
+### DELETE /api/v1/routines/:id
+Delete a routine.
+
+**Response** `{"ok": true, "deleted_id": 1}`
+
+---
+
+### PUT /api/v1/schedule/:dow
+Update one day of the weekly schedule. `dow` = 0 (月) – 6 (日).
+
+**Body** `{"my_set_id": 2, "location": "gym", "notes": ""}`  
+Send `"my_set_id": null` to set a rest day.  
+**Response** `{"schedule": [...]}`  (full 7-row schedule)
+
+---
+
 ### PATCH /api/v1/session-exercises/:id
 Unified quick-edit endpoint. Send only the fields you want to change.
 

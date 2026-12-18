@@ -26,6 +26,10 @@ def _today() -> datetime.date:
     return datetime.datetime.now(_JST).date()
 
 
+def _now_jst_str() -> str:
+    return datetime.datetime.now(_JST).strftime("%H:%M")
+
+
 def _serialize(obj):
     """Recursively convert psycopg2 RealDictRow / dates / datetimes to JSON-safe types."""
     if isinstance(obj, list):
@@ -342,3 +346,161 @@ def patch_session_exercise(se_id: int):
         return jsonify(result)
 
     return jsonify({"ok": True})
+
+
+# ── POST /api/v1/sessions ─────────────────────────────────────────────────────
+
+@bp.route("/sessions", methods=["POST"])
+def create_session():
+    data = request.get_json(force=True) or {}
+    routine_id = data.get("routine_id") or data.get("my_set_id")
+    if not routine_id:
+        return _err("missing_field", "routine_id required")
+    routine = db.get_my_set(int(routine_id))
+    if routine is None:
+        return _err("not_found", "routine not found", 404)
+    today = _today()
+    now_str = _now_jst_str()
+    session_id = db.create_session(today, now_str, None, None)
+    db.copy_my_set_to_session(int(routine_id), session_id)
+    db.record_session_start(session_id)
+    session, exercises = db.get_session_with_exercises(session_id)
+    return jsonify({
+        "session_id": session_id,
+        "session": _serialize(dict(session)),
+        "exercise_count": len(exercises),
+    }), 201
+
+
+# ── DELETE /api/v1/sessions/:id ───────────────────────────────────────────────
+
+@bp.route("/sessions/<int:session_id>", methods=["DELETE"])
+def delete_session(session_id: int):
+    session = db.get_session(session_id)
+    if session is None:
+        return _err("not_found", "session not found", 404)
+    db.delete_session(session_id)
+    return jsonify({"ok": True, "deleted_id": session_id})
+
+
+# ── POST /api/v1/sessions/:id/finish ─────────────────────────────────────────
+
+@bp.route("/sessions/<int:session_id>/finish", methods=["POST"])
+def finish_session(session_id: int):
+    data = request.get_json(force=True) or {}
+    post_notes = data.get("post_notes", "")
+    session, exercises = db.get_session_with_exercises(session_id)
+    if session is None:
+        return _err("not_found", "session not found", 404)
+    db.finish_session(session_id, post_notes)
+    bw_row = db.get_latest_weight()
+    body_weight = float(bw_row["weight_kg"]) if bw_row else 65.0
+    advice_list, intensity, overload_tips = db.build_advice(
+        dict(session), [dict(e) for e in exercises], body_weight
+    )
+    recalc = db.recalculate_all_exp(session_id)
+    # reload finished session
+    session_updated = db.get_session(session_id)
+    category_exp = recalc.get("category_exp", {"上肢": 0, "下肢": 0, "体幹": 0})
+    return jsonify({
+        "session": _serialize(dict(session_updated)),
+        "total_exp": recalc.get("session_total_exp", 0),
+        "category_exp": category_exp,
+        "intensity": intensity,
+        "advice": _serialize(advice_list),
+        "overload_tips": _serialize(overload_tips),
+    })
+
+
+# ── GET /api/v1/sessions/:id/advice ──────────────────────────────────────────
+
+@bp.route("/sessions/<int:session_id>/advice")
+def get_session_advice(session_id: int):
+    session, exercises = db.get_session_with_exercises(session_id)
+    if session is None:
+        return _err("not_found", "session not found", 404)
+    bw_row = db.get_latest_weight()
+    body_weight = float(bw_row["weight_kg"]) if bw_row else 65.0
+    advice_list, intensity, overload_tips = db.build_advice(
+        dict(session), [dict(e) for e in exercises], body_weight
+    )
+    return jsonify({
+        "advice": _serialize(advice_list),
+        "intensity": intensity,
+        "overload_tips": _serialize(overload_tips),
+    })
+
+
+# ── GET /api/v1/exercises/prs ─────────────────────────────────────────────────
+
+@bp.route("/exercises/prs")
+def get_exercise_prs():
+    body_part = request.args.get("body_part")
+    records = db.get_personal_records(limit=50)
+    if body_part:
+        records = [r for r in records if dict(r).get("body_part") == body_part]
+    return jsonify({"records": _serialize(list(records))})
+
+
+# ── DELETE /api/v1/body-metrics/:date ────────────────────────────────────────
+
+@bp.route("/body-metrics/<date_str>", methods=["DELETE"])
+def delete_body_metric(date_str: str):
+    db.delete_weight(date_str)
+    return jsonify({"ok": True, "deleted_date": date_str})
+
+
+# ── POST /api/v1/routines ─────────────────────────────────────────────────────
+
+@bp.route("/routines", methods=["POST"])
+def create_routine():
+    data = request.get_json(force=True) or {}
+    name = (data.get("name") or "").strip()
+    if not name:
+        return _err("missing_field", "name required")
+    location = data.get("location", "gym")
+    description = data.get("description", "")
+    routine_id = db.create_my_set(name, description, location)
+    routine, exercises = db.get_my_set_with_exercises(routine_id)
+    return jsonify({"routine": _serialize(dict(routine)), "exercises": []}), 201
+
+
+# ── PUT /api/v1/routines/:id ──────────────────────────────────────────────────
+
+@bp.route("/routines/<int:routine_id>", methods=["PUT"])
+def update_routine(routine_id: int):
+    data = request.get_json(force=True) or {}
+    routine = db.get_my_set(routine_id)
+    if routine is None:
+        return _err("not_found", "routine not found", 404)
+    name = (data.get("name") or "").strip() or routine["name"]
+    description = data.get("description", routine.get("description") or "")
+    db.update_my_set(routine_id, name, description)
+    updated, exercises = db.get_my_set_with_exercises(routine_id)
+    return jsonify({"routine": _serialize(dict(updated)), "exercises": _serialize(list(exercises))})
+
+
+# ── DELETE /api/v1/routines/:id ───────────────────────────────────────────────
+
+@bp.route("/routines/<int:routine_id>", methods=["DELETE"])
+def delete_routine(routine_id: int):
+    routine = db.get_my_set(routine_id)
+    if routine is None:
+        return _err("not_found", "routine not found", 404)
+    db.delete_my_set(routine_id)
+    return jsonify({"ok": True, "deleted_id": routine_id})
+
+
+# ── PUT /api/v1/schedule/:dow ─────────────────────────────────────────────────
+
+@bp.route("/schedule/<int:dow>", methods=["PUT"])
+def update_schedule_dow(dow: int):
+    if dow not in range(7):
+        return _err("invalid_value", "dow must be 0–6")
+    data = request.get_json(force=True) or {}
+    my_set_id = data.get("my_set_id")  # None → rest day
+    location = data.get("location", "gym")
+    notes = data.get("notes", "")
+    db.update_weekly_schedule(dow, location, my_set_id, notes)
+    schedule = db.get_weekly_schedule()
+    return jsonify({"schedule": _serialize(list(schedule))})

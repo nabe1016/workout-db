@@ -1799,6 +1799,12 @@ def upsert_weight(logged_date, weight_kg: float, notes: str) -> None:
         """, (logged_date, weight_kg, notes or None, weight_kg, notes or None))
 
 
+def delete_weight(date_str: str) -> None:
+    with _conn() as conn:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM body_weight_log WHERE logged_date = %s", (date_str,))
+
+
 def get_latest_weight():
     with _conn() as conn:
         cur = conn.cursor()
