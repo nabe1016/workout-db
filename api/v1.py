@@ -42,7 +42,7 @@ def _serialize(obj):
         return {k: _serialize(v) for k, v in obj.items()}
     if hasattr(obj, "items"):
         return {k: _serialize(v) for k, v in obj.items()}
-    if isinstance(obj, (datetime.date, datetime.datetime)):
+    if isinstance(obj, (datetime.datetime, datetime.date, datetime.time)):
         return obj.isoformat()
     if isinstance(obj, datetime.timedelta):
         return str(obj)
