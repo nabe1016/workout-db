@@ -93,6 +93,15 @@ def ensure_schema():
         # bar weight for barbell exercises
         "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS bar_weight FLOAT",
         "UPDATE session_exercises se SET bar_weight = 11 FROM exercises ex WHERE se.exercise_id = ex.id AND ex.name LIKE '%バーベル%' AND se.bar_weight IS NULL",
+        # set 7-10: completion flags (also in schema.sql; idempotent) + timestamp columns
+        "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS set7_completed BOOLEAN DEFAULT false",
+        "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS set8_completed BOOLEAN DEFAULT false",
+        "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS set9_completed BOOLEAN DEFAULT false",
+        "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS set10_completed BOOLEAN DEFAULT false",
+        "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS set7_at TIMESTAMP",
+        "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS set8_at TIMESTAMP",
+        "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS set9_at TIMESTAMP",
+        "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS set10_at TIMESTAMP",
     ]
     with _conn() as conn:
         cur = conn.cursor()

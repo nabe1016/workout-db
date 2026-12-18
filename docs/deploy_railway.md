@@ -137,3 +137,48 @@ cd frontend && npm ci
 ### DB 接続エラー
 
 Railway の **PostgreSQL サービス → Variables → DATABASE_URL** をコピーして Flask サービスの同名変数に貼り付ける。
+
+---
+
+## railway.toml 廃止対応（期限: 2027-01-01）
+
+Railway は `railway.toml` の読み込みを **2027-01-01** に停止する予定。  
+現在の `railway.toml` の設定内容：
+
+```toml
+[build]
+builder = "NIXPACKS"
+
+[deploy]
+startCommand = "python migrate.py && gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 60"
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
+```
+
+### 移行手順（ダッシュボード方式）
+
+1. Railway ダッシュボード → Flask サービス → **Settings**
+2. **Build** セクション:
+   - Builder: `Nixpacks`（変更不要・デフォルト）
+3. **Deploy** セクション:
+   - Start Command: `python migrate.py && gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 60`
+   - Restart Policy: `On Failure`
+   - Max Restart Retries: `3`
+4. 設定保存後 → **Redeploy** で動作確認
+
+> railway.toml を削除するのは設定をダッシュボードへ移行完了後。移行前に削除すると設定が失われる。
+
+### Gunicorn の IPv6 対応について
+
+Procfile の `--bind 0.0.0.0:$PORT` は **IPv4 のみ**でリッスンする。  
+Railway の Private Networking は内部的に **IPv6 も使用**する場合がある。
+
+Next.js → Flask の接続先 (`API_ORIGIN`) に `http://<service>.railway.internal` を使う場合、IPv6 解決になることがある。その場合は Start Command を以下に変更する：
+
+```bash
+python migrate.py && gunicorn app:app --bind "[::]:$PORT" --workers 2 --timeout 60
+```
+
+`[::]` は IPv4/IPv6 デュアルスタック（Linux デフォルト設定では両方待ち受け）になるため、どちらでも接続できる。
+
+> **推奨**: Railway デプロイ後に Flask サービスのログで `Listening at: http://...` を確認し、IPv6 接続エラーが出た場合は `[::]` バインドに切り替える。
