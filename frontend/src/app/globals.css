@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @theme {
+  /* ── Dark mode defaults ── */
   --color-background: #0f0f10;
   --color-surface: #1a1a1e;
   --color-surface-high: #2a2a30;
@@ -16,6 +17,26 @@
   --color-core: #5bf5a4;
   --color-danger: #f55b5b;
   --radius-card: 12px;
+}
+
+/* ── Light mode overrides (follows OS setting) ── */
+@media (prefers-color-scheme: light) {
+  :root {
+    --color-background: #f4f4f8;
+    --color-surface: #ffffff;
+    --color-surface-high: #eeeef4;
+    --color-primary: #7c5cfc;
+    --color-primary-hover: #6a4bec;
+    --color-primary-text: #5a3fd6;
+    --color-accent: #009e7a;
+    --color-text: #1a1a2e;
+    --color-text-muted: #6b6b80;
+    --color-border: #dddde8;
+    --color-upper: #2a7de0;
+    --color-lower: #c97a1e;
+    --color-core: #1a9e60;
+    --color-danger: #d63333;
+  }
 }
 
 body {
