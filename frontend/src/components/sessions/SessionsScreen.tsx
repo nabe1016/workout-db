@@ -47,7 +47,7 @@ export function SessionsScreen() {
             <div className="flex items-center gap-3 text-sm">
               <span style={{ color: "var(--color-text-muted)" }}>{s.exercise_count}種目</span>
               <span className="font-bold" style={{ color: "var(--color-primary-text)" }}>
-                {s.total_exp.toLocaleString()} EXP
+                {(s.total_exp ?? 0).toLocaleString()} EXP
               </span>
             </div>
           </Link>

@@ -41,11 +41,20 @@ async function proxy(req: NextRequest, path: string[]): Promise<NextResponse> {
       ? await req.text()
       : undefined;
 
-  const res = await fetch(upstream, {
-    method: req.method,
-    headers,
-    body,
-  });
+  let res: Response;
+  try {
+    res = await fetch(upstream, {
+      method: req.method,
+      headers,
+      body,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "upstream unreachable";
+    return NextResponse.json(
+      { error: { code: "upstream_error", message: msg } },
+      { status: 502 }
+    );
+  }
 
   if (res.status === 204) {
     return new NextResponse(null, { status: 204 });
