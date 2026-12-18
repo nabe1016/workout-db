@@ -10,6 +10,9 @@ export interface HomeStats {
   total_sessions: number;
   total_exp: number;
   streak_weeks: number;
+  week_exp: number;
+  month_exp: number;
+  today_exp: number;
   recent_sessions?: SessionSummary[];
 }
 

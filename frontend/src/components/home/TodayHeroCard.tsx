@@ -5,6 +5,15 @@ import { useRouter } from "next/navigation";
 import type { TodayInfo, HomeStats } from "@/types/api";
 import { apiFetch, ApiResponseError } from "@/lib/api";
 
+type ExpMode = "total" | "month" | "week" | "today";
+const EXP_CYCLE: ExpMode[] = ["total", "month", "week", "today"];
+const EXP_LABEL: Record<ExpMode, string> = {
+  total: "累計 EXP",
+  month: "月間 EXP",
+  week: "週間 EXP",
+  today: "今日 EXP",
+};
+
 const STATUS_MAP = {
   rest: {
     label: "休養日",
@@ -40,7 +49,20 @@ interface Props {
 export function TodayHeroCard({ today, stats }: Props) {
   const router = useRouter();
   const [starting, setStarting] = useState(false);
+  const [expModeIdx, setExpModeIdx] = useState(0);
   const map = STATUS_MAP[today.status];
+
+  const expMode = EXP_CYCLE[expModeIdx];
+  const expValue = {
+    total: stats.total_exp,
+    month: stats.month_exp ?? 0,
+    week: stats.week_exp ?? 0,
+    today: stats.today_exp ?? 0,
+  }[expMode];
+
+  function cycleExpMode() {
+    setExpModeIdx((i) => (i + 1) % EXP_CYCLE.length);
+  }
 
   // For in_progress / completed: direct link to existing session
   const ctaHref =
@@ -92,14 +114,19 @@ export function TodayHeroCard({ today, stats }: Props) {
             {map.description}
           </p>
         </div>
-        <div className="text-right">
+        <button
+          onClick={cycleExpMode}
+          className="text-right rounded-lg p-1 -m-1 transition-opacity active:opacity-60"
+          title="タップで切り替え"
+        >
           <div className="text-2xl font-bold" style={{ color: "var(--color-primary-text)" }}>
-            {stats.total_exp.toLocaleString()}
+            {expValue.toLocaleString()}
           </div>
-          <div className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-            累計 EXP
+          <div className="text-xs flex items-center gap-1 justify-end" style={{ color: "var(--color-text-muted)" }}>
+            {EXP_LABEL[expMode]}
+            <span style={{ fontSize: "9px", opacity: 0.6 }}>▶</span>
           </div>
-        </div>
+        </button>
       </div>
 
       <div className="flex gap-3 mt-3 text-sm">

@@ -5,6 +5,7 @@ import type { SessionSummary, SessionsResponse } from "@/types/api";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorRetry } from "@/components/ui/ErrorRetry";
+import { SessionCalendar } from "./SessionCalendar";
 
 export function SessionsScreen() {
   const { data, isLoading, isError, error, refetch } = useQuery<SessionsResponse>({
@@ -26,10 +27,14 @@ export function SessionsScreen() {
   }
 
   const sessions: SessionSummary[] = data?.sessions ?? [];
+  const todayISO = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
 
   return (
     <div>
       <h1 className="text-lg font-bold mb-4">トレーニング記録</h1>
+      <div className="mb-4">
+        <SessionCalendar sessions={sessions} todayISO={todayISO} />
+      </div>
       <div className="flex flex-col gap-2">
         {sessions.map((s) => (
           <Link

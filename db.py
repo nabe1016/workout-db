@@ -1908,6 +1908,29 @@ def get_dashboard_stats() -> dict:
             else:
                 break
 
+        # Week EXP (Mon–today, JST)
+        week_start = _today() - datetime.timedelta(days=_today().weekday())
+        cur.execute(
+            "SELECT COALESCE(SUM(total_exp),0) AS exp FROM workout_sessions WHERE session_date >= %s AND session_date <= %s",
+            (week_start, _today()),
+        )
+        week_exp = cur.fetchone()["exp"]
+
+        # Month EXP (1st–today, JST)
+        month_start = _today().replace(day=1)
+        cur.execute(
+            "SELECT COALESCE(SUM(total_exp),0) AS exp FROM workout_sessions WHERE session_date >= %s AND session_date <= %s",
+            (month_start, _today()),
+        )
+        month_exp = cur.fetchone()["exp"]
+
+        # Today EXP (JST)
+        cur.execute(
+            "SELECT COALESCE(SUM(total_exp),0) AS exp FROM workout_sessions WHERE session_date = %s",
+            (_today(),),
+        )
+        today_exp = cur.fetchone()["exp"]
+
         # Recent sessions (last 3)
         cur.execute("""
             SELECT ws.id, ws.session_date, ws.day_of_week, ws.total_exp,
@@ -1925,6 +1948,9 @@ def get_dashboard_stats() -> dict:
         "total_sessions": total_sessions,
         "total_exp": total_exp,
         "streak_weeks": streak,
+        "week_exp": week_exp,
+        "month_exp": month_exp,
+        "today_exp": today_exp,
         "recent_sessions": recent_sessions,
     }
 
