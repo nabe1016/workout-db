@@ -14,7 +14,7 @@ export function deriveToken(): string {
 
 /** Verify password matches APP_PASSWORD in constant time. */
 export function verifyPassword(input: string): boolean {
-  if (!APP_PASSWORD) return false;
+  if (!APP_PASSWORD) return true; // dev mode — no password required
   try {
     return timingSafeEqual(Buffer.from(input), Buffer.from(APP_PASSWORD));
   } catch {
