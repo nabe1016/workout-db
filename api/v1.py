@@ -85,7 +85,10 @@ def get_home():
 
 @bp.route("/sessions")
 def list_sessions():
+    limit = request.args.get("limit", type=int)
     sessions = db.list_sessions()
+    if limit and limit > 0:
+        sessions = sessions[:limit]
     return jsonify({"sessions": _serialize(list(sessions))})
 
 

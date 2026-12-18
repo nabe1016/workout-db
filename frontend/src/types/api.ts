@@ -113,6 +113,7 @@ export interface ToggleSetResult {
   category_exp: CategoryExp;
   lvup_high: boolean;
   lvup_low: boolean;
+  exercise_id: number;
 }
 
 // /api/v1/exercises

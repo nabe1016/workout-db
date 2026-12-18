@@ -99,6 +99,26 @@ export function TodayHeroCard({ today, stats }: Props) {
           {map.cta.label}
         </Link>
       )}
+
+      {/* 休養日: 控えめな導線 */}
+      {today.status === "rest" && (
+        <div className="mt-3 flex gap-2">
+          <Link
+            href="/schedule"
+            className="flex-1 flex items-center justify-center py-2 rounded-lg text-xs min-h-[44px]"
+            style={{ background: "var(--color-surface-high)", color: "var(--color-text-muted)" }}
+          >
+            スケジュール編集
+          </Link>
+          <Link
+            href="/sessions/new"
+            className="flex-1 flex items-center justify-center py-2 rounded-lg text-xs min-h-[44px]"
+            style={{ background: "var(--color-surface-high)", color: "var(--color-text-muted)" }}
+          >
+            臨時セッション
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { ExpTrendCard } from "./ExpTrendCard";
 import { RecentSessionsCard } from "./RecentSessionsCard";
 import { PersonalRecordsCard } from "./PersonalRecordsCard";
 import { BodyWeightCard } from "./BodyWeightCard";
+import { CoachTipCard } from "./CoachTipCard";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorRetry } from "@/components/ui/ErrorRetry";
 
@@ -43,6 +44,7 @@ export function HomeScreen() {
       />
       <RecentSessionsCard sessions={data.stats.recent_sessions ?? []} />
       <PersonalRecordsCard records={data.personal_records} />
+      <CoachTipCard />
     </div>
   );
 }
