@@ -155,7 +155,7 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
       <div>
         <div className="flex items-baseline justify-between">
           <h1 className="text-lg font-bold">{session.session_date}</h1>
-          <span className="font-bold text-lg" style={{ color: "var(--color-primary)" }}>
+          <span className="font-bold text-lg" style={{ color: "var(--color-primary-text)" }}>
             {totalExp.toLocaleString()} EXP
           </span>
         </div>
@@ -184,7 +184,7 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
                     {ex.unilateral_type && " ・片側"}
                   </span>
                 </div>
-                <span className="text-sm font-bold" style={{ color: "var(--color-primary)" }}>
+                <span className="text-sm font-bold" style={{ color: "var(--color-primary-text)" }}>
                   {(ex.exp_earned ?? 0).toLocaleString()} EXP
                 </span>
               </div>

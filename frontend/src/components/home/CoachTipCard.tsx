@@ -30,10 +30,10 @@ export function CoachTipCard() {
         className="mt-0.5 shrink-0 p-1.5 rounded-lg"
         style={{ background: "rgba(124,92,252,0.15)" }}
       >
-        <Lightbulb size={16} style={{ color: "var(--color-primary)" }} />
+        <Lightbulb size={16} style={{ color: "var(--color-primary-text)" }} />
       </div>
       <div>
-        <div className="text-xs font-semibold mb-1" style={{ color: "var(--color-primary)" }}>
+        <div className="text-xs font-semibold mb-1" style={{ color: "var(--color-primary-text)" }}>
           今日のヒント
         </div>
         <p className="text-sm leading-relaxed" style={{ color: "var(--color-text-muted)" }}>

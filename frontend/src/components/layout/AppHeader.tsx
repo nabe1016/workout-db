@@ -9,7 +9,7 @@ export function AppHeader() {
         borderBottom: "1px solid var(--color-border)",
       }}
     >
-      <Dumbbell size={22} style={{ color: "var(--color-primary)" }} />
+      <Dumbbell size={22} style={{ color: "var(--color-primary-text)" }} />
       <span className="font-bold text-base">Workout DB</span>
     </header>
   );

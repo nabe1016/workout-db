@@ -27,7 +27,7 @@ export function BottomNav() {
             key={href}
             href={href}
             className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2 min-h-[56px]"
-            style={{ color: active ? "var(--color-primary)" : "var(--color-text-muted)" }}
+            style={{ color: active ? "var(--color-primary-text)" : "var(--color-text-muted)" }}
           >
             <Icon size={22} />
             <span className="text-[10px]">{label}</span>

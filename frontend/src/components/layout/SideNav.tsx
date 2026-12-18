@@ -22,7 +22,7 @@ export function SideNav() {
       }}
     >
       <div className="flex items-center gap-2 mb-6 px-2 py-3">
-        <Dumbbell size={24} style={{ color: "var(--color-primary)" }} />
+        <Dumbbell size={24} style={{ color: "var(--color-primary-text)" }} />
         <span className="font-bold text-lg">Workout DB</span>
       </div>
       {NAV_ITEMS.map(({ href, icon: Icon, label }) => {
@@ -34,7 +34,7 @@ export function SideNav() {
             className="flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors min-h-[44px]"
             style={{
               background: active ? "var(--color-surface-high)" : "transparent",
-              color: active ? "var(--color-primary)" : "var(--color-text-muted)",
+              color: active ? "var(--color-primary-text)" : "var(--color-text-muted)",
             }}
           >
             <Icon size={18} />

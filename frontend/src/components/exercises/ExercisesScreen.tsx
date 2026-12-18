@@ -96,7 +96,7 @@ export function ExercisesScreen() {
               </span>
             </div>
             {e.one_rep_max != null && (
-              <span className="text-sm font-bold" style={{ color: "var(--color-primary)" }}>
+              <span className="text-sm font-bold" style={{ color: "var(--color-primary-text)" }}>
                 1RM {e.one_rep_max}kg
               </span>
             )}

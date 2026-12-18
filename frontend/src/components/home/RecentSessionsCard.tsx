@@ -44,7 +44,7 @@ export function RecentSessionsCard({ sessions: initialSessions }: Props) {
     >
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-semibold">直近のセッション</h3>
-        <Link href="/sessions" className="text-xs" style={{ color: "var(--color-primary)" }}>
+        <Link href="/sessions" className="text-xs" style={{ color: "var(--color-primary-text)" }}>
           すべて見る
         </Link>
       </div>
@@ -69,7 +69,7 @@ export function RecentSessionsCard({ sessions: initialSessions }: Props) {
               </div>
               <div className="flex items-center gap-3 text-sm">
                 <span style={{ color: "var(--color-text-muted)" }}>{s.exercise_count}種目</span>
-                <span style={{ color: "var(--color-primary)" }} className="font-bold">
+                <span style={{ color: "var(--color-primary-text)" }} className="font-bold">
                   {s.total_exp.toLocaleString()} EXP
                 </span>
               </div>

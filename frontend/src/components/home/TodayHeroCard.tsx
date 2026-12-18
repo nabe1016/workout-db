@@ -16,7 +16,7 @@ const STATUS_MAP = {
     label: "トレーニング予定",
     cta: { label: "セッション開始", href: "/sessions" },
     description: "今日のルーティンが設定されています",
-    accent: "var(--color-primary)",
+    accent: "var(--color-primary-text)",
   },
   in_progress: {
     label: "トレーニング中",
@@ -93,7 +93,7 @@ export function TodayHeroCard({ today, stats }: Props) {
           </p>
         </div>
         <div className="text-right">
-          <div className="text-2xl font-bold" style={{ color: "var(--color-primary)" }}>
+          <div className="text-2xl font-bold" style={{ color: "var(--color-primary-text)" }}>
             {stats.total_exp.toLocaleString()}
           </div>
           <div className="text-xs" style={{ color: "var(--color-text-muted)" }}>
