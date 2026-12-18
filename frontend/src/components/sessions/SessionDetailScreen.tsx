@@ -1,4 +1,6 @@
 "use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import type { SessionDetailResponse, SessionExercise, ToggleSetResult } from "@/types/api";
@@ -61,6 +63,8 @@ function SetButton({
 }
 
 export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
+  const router = useRouter();
+  const [finishing, setFinishing] = useState(false);
   const qc = useQueryClient();
   const { data, isLoading, isError, error, refetch } = useQuery<SessionDetailResponse>({
     queryKey: ["session", sessionId],
@@ -115,6 +119,19 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
     },
   });
+
+  async function handleFinish() {
+    setFinishing(true);
+    try {
+      await apiFetch(`/sessions/${sessionId}/finish`, { method: "POST", body: JSON.stringify({}) });
+      router.push(`/sessions/${sessionId}/results`);
+    } catch {
+      // If results page not ready, just refresh
+      qc.invalidateQueries({ queryKey: ["session", sessionId] });
+    } finally {
+      setFinishing(false);
+    }
+  }
 
   if (isLoading) {
     return (
@@ -198,6 +215,22 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
             </div>
           );
         })}
+
+      {/* Finish session button — hidden once finished */}
+      {!data.session.finished_at && (
+        <button
+          onClick={handleFinish}
+          disabled={finishing}
+          className="w-full py-3 rounded-[var(--radius-card)] font-bold text-sm min-h-[44px] mt-2"
+          style={{
+            background: "var(--color-accent)",
+            color: "#000",
+            opacity: finishing ? 0.7 : 1,
+          }}
+        >
+          {finishing ? "完了中..." : "セッションを完了する"}
+        </button>
+      )}
     </div>
   );
 }

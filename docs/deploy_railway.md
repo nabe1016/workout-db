@@ -61,12 +61,16 @@ npm start
 
 | 変数名 | 説明 | 例 |
 |---|---|---|
-| `API_ORIGIN` | Flask サービスの内部 URL | `https://workout-db.railway.internal` |
+| `API_ORIGIN` | Flask サービスの**Private Networking**内部 URL | `http://flask.railway.internal:5000` |
 | `API_TOKEN` | Flask 側と同じ値 | `change-me-secret` |
+| `APP_PASSWORD` | ブラウザ向けログインパスワード | `my-app-password` |
+| `AUTH_SECRET` | セッション Cookie 署名キー (ランダム長文字列) | `long-random-secret` |
 | `NEXT_PUBLIC_APP_URL` | 自分の Next.js ドメイン (任意) | `https://workout.example.com` |
 | `NODE_ENV` | Railway が自動設定 | `production` |
 
-> **注意**: `API_TOKEN` は必ず Flask / Next.js 両サービスで同じ値を設定する。
+> **注意 1**: `API_TOKEN` は必ず Flask / Next.js 両サービスで同じ値を設定する。  
+> **注意 2**: `APP_PASSWORD` / `AUTH_SECRET` を設定しないと認証がスキップされる (dev mode)。本番では必ず設定すること。  
+> **注意 3**: `API_ORIGIN` には Private Networking の内部 URL (`http://<service>.railway.internal:<port>`) を使う。パブリック URL でも動くが Railway の Private Networking を有効化すると `http://` + 内部ホスト名になる。
 
 ---
 
@@ -103,7 +107,8 @@ flask run
 ```bash
 cd frontend
 cp .env.local.example .env.local
-# .env.local を編集して API_ORIGIN / API_TOKEN を設定
+# .env.local を編集して API_ORIGIN / API_TOKEN / APP_PASSWORD / AUTH_SECRET を設定
+# ローカル dev では APP_PASSWORD / AUTH_SECRET は空でも可 (認証スキップ)
 npm install
 npm run dev
 ```

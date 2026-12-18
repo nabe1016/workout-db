@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiFetch } from "@/lib/api";
 import type { PersonalRecord } from "@/types/api";
 
 const BODY_PARTS = ["バランス", "上肢", "下肢", "体幹"] as const;
@@ -11,17 +13,20 @@ const PART_COLOR: Record<string, string> = {
   体幹: "var(--color-core)",
 };
 
-interface Props {
-  records: PersonalRecord[];
-}
-
-export function PersonalRecordsCard({ records }: Props) {
+export function PersonalRecordsCard() {
   const [tab, setTab] = useState<Tab>("バランス");
 
-  const filtered =
-    tab === "バランス"
-      ? records.slice(0, 6)
-      : records.filter((r) => r.body_part === tab);
+  const { data } = useQuery<{ records: PersonalRecord[] }>({
+    queryKey: ["prs", tab],
+    queryFn: () => {
+      const qs = tab === "バランス" ? "" : `?body_part=${encodeURIComponent(tab)}`;
+      return apiFetch<{ records: PersonalRecord[] }>(`/exercises/prs${qs}`);
+    },
+    staleTime: 60_000,
+  });
+
+  const records = data?.records ?? [];
+  const filtered = tab === "バランス" ? records.slice(0, 6) : records;
 
   return (
     <div

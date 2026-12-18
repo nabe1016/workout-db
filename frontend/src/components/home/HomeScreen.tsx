@@ -43,7 +43,7 @@ export function HomeScreen() {
         todayStatus={data.today.status}
       />
       <RecentSessionsCard sessions={data.stats.recent_sessions ?? []} />
-      <PersonalRecordsCard records={data.personal_records} />
+      <PersonalRecordsCard />
       <CoachTipCard />
     </div>
   );

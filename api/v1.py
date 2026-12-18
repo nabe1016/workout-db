@@ -1,6 +1,7 @@
 """Flask Blueprint: /api/v1/ — JSON API layer for Next.js frontend migration."""
 
 import datetime
+import hmac as _hmac
 import os
 import functools
 from flask import Blueprint, jsonify, request
@@ -8,15 +9,18 @@ import db
 
 bp = Blueprint("api_v1", __name__, url_prefix="/api/v1")
 
-# If API_TOKEN env var is set, every /api/v1/* request must carry
-# "Authorization: Bearer <token>". In dev (token not set) auth is skipped.
 @bp.before_request
 def _check_api_token():
     token = os.environ.get("API_TOKEN")
     if not token:
+        # Fail-closed in production: API_TOKEN must be set
+        if os.environ.get("RAILWAY_ENVIRONMENT") == "production":
+            return jsonify({"error": {"code": "misconfigured", "message": "API_TOKEN is required in production"}}), 500
         return  # dev mode — no auth
     auth = request.headers.get("Authorization", "")
-    if auth != f"Bearer {token}":
+    expected = f"Bearer {token}"
+    # Constant-time comparison to prevent timing attacks
+    if not _hmac.compare_digest(auth.encode(), expected.encode()):
         return jsonify({"error": {"code": "unauthorized", "message": "Invalid or missing API token"}}), 401
 
 _JST = datetime.timezone(datetime.timedelta(hours=9))
@@ -359,6 +363,15 @@ def create_session():
     routine = db.get_my_set(int(routine_id))
     if routine is None:
         return _err("not_found", "routine not found", 404)
+
+    # Return 409 if today already has a session
+    existing = db.get_today_session()
+    if existing:
+        return jsonify({
+            "error": {"code": "conflict", "message": "Today's session already exists"},
+            "session_id": existing["id"],
+        }), 409
+
     today = _today()
     now_str = _now_jst_str()
     session_id = db.create_session(today, now_str, None, None)
