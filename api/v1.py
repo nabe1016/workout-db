@@ -1,10 +1,23 @@
 """Flask Blueprint: /api/v1/ — JSON API layer for Next.js frontend migration."""
 
 import datetime
+import os
+import functools
 from flask import Blueprint, jsonify, request
 import db
 
 bp = Blueprint("api_v1", __name__, url_prefix="/api/v1")
+
+# If API_TOKEN env var is set, every /api/v1/* request must carry
+# "Authorization: Bearer <token>". In dev (token not set) auth is skipped.
+@bp.before_request
+def _check_api_token():
+    token = os.environ.get("API_TOKEN")
+    if not token:
+        return  # dev mode — no auth
+    auth = request.headers.get("Authorization", "")
+    if auth != f"Bearer {token}":
+        return jsonify({"error": {"code": "unauthorized", "message": "Invalid or missing API token"}}), 401
 
 _JST = datetime.timezone(datetime.timedelta(hours=9))
 

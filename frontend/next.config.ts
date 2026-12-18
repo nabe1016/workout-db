@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+// /api/v1/* is handled by src/app/api/v1/[...path]/route.ts (server-side proxy).
+// API_ORIGIN and API_TOKEN are read there — never exposed to the browser.
 const nextConfig: NextConfig = {
   turbopack: {
     rules: {
@@ -7,15 +9,6 @@ const nextConfig: NextConfig = {
         loaders: ["@tailwindcss/turbopack"],
       },
     },
-  },
-  async rewrites() {
-    const origin = process.env.API_ORIGIN ?? "http://127.0.0.1:5000";
-    return [
-      {
-        source: "/api/v1/:path*",
-        destination: `${origin}/api/v1/:path*`,
-      },
-    ];
   },
 };
 
