@@ -5,7 +5,6 @@ import type { HomeResponse } from "@/types/api";
 import { TodayHeroCard } from "./TodayHeroCard";
 import { ExpTrendCard } from "./ExpTrendCard";
 import { RecentSessionsCard } from "./RecentSessionsCard";
-import { PersonalRecordsCard } from "./PersonalRecordsCard";
 import { BodyWeightCard } from "./BodyWeightCard";
 import { CoachTipCard } from "./CoachTipCard";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -43,7 +42,6 @@ export function HomeScreen() {
         todayStatus={data.today.status}
       />
       <RecentSessionsCard sessions={data.stats.recent_sessions ?? []} />
-      <PersonalRecordsCard />
       <CoachTipCard />
     </div>
   );
