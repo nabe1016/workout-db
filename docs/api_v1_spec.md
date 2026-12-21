@@ -18,6 +18,9 @@ Dashboard summary for the main screen.
     "week_count": 3,
     "total_sessions": 142,
     "total_exp": 1024000,
+    "today_exp": 1200,
+    "week_exp": 8400,
+    "month_exp": 32000,
     "streak_weeks": 12,
     "recent_sessions": [...]
   },
@@ -30,8 +33,7 @@ Dashboard summary for the main screen.
   },
   "latest_weight": {"logged_date": "2026-12-16", "weight_kg": 72.5} | null,
   "exp_trend": [{"session_date": "...", "day_of_week": "水", "total_exp": 1200}],
-  "weight_trend": [{"logged_date": "...", "weight_kg": 72.5}],
-  "personal_records": [{"exercise_name": "...", "best_1rm": 100, ...}]
+  "weight_trend": [{"logged_date": "...", "weight_kg": 72.5}]
 }
 ```
 
@@ -243,14 +245,6 @@ Finish a session, recalculate EXP, and generate advice.
 Get generated advice for a finished session (read-only, no recalculation).
 
 **Response** `{"advice": [...], "intensity": "medium", "overload_tips": [...]}`
-
----
-
-### GET /api/v1/exercises/prs
-Personal records, optionally filtered by body part.
-
-**Query params**: `?body_part=下肢`  
-**Response** `{"records": [{"exercise_name": "...", "best_1rm": 100, "body_part": "下肢"}]}`
 
 ---
 

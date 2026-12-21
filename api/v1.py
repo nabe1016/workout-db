@@ -65,8 +65,6 @@ def get_home():
     latest_weight = db.get_latest_weight()
     exp_trend = db.get_exp_trend(8)
     weight_trend = db.get_weight_trend(14)
-    personal_records = db.get_personal_records(6)
-
     # Determine today.status
     if today_session:
         # Check if any exercise has been completed
@@ -98,7 +96,6 @@ def get_home():
         "latest_weight": _serialize(dict(latest_weight)) if latest_weight else None,
         "exp_trend": _serialize(list(exp_trend)),
         "weight_trend": _serialize(list(weight_trend)),
-        "personal_records": _serialize(list(personal_records)),
     })
 
 
@@ -442,17 +439,6 @@ def get_session_advice(session_id: int):
         "intensity": intensity,
         "overload_tips": _serialize(overload_tips),
     })
-
-
-# ── GET /api/v1/exercises/prs ─────────────────────────────────────────────────
-
-@bp.route("/exercises/prs")
-def get_exercise_prs():
-    body_part = request.args.get("body_part")
-    records = db.get_personal_records(limit=50)
-    if body_part:
-        records = [r for r in records if dict(r).get("body_part") == body_part]
-    return jsonify({"records": _serialize(list(records))})
 
 
 # ── DELETE /api/v1/body-metrics/:date ────────────────────────────────────────

@@ -35,19 +35,12 @@ export interface WeightTrendItem {
   weight_kg: number;
 }
 
-export interface PersonalRecord {
-  exercise_name: string;
-  best_1rm: number;
-  body_part?: string;
-}
-
 export interface HomeResponse {
   stats: HomeStats;
   today: TodayInfo;
   latest_weight: { logged_date: string; weight_kg: number } | null;
   exp_trend: ExpTrendItem[];
   weight_trend: WeightTrendItem[];
-  personal_records: PersonalRecord[];
 }
 
 // /api/v1/sessions

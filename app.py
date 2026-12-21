@@ -892,13 +892,6 @@ def api_session_finish_rpe(session_id):
     return jsonify(result)
 
 
-@app.route("/api/seed-volleyball-program", methods=["POST"])
-def api_seed_volleyball():
-    if os.environ.get("RAILWAY_ENVIRONMENT") == "production":
-        return jsonify({"error": "disabled in production"}), 403
-    created = db.seed_volleyball_program()
-    return jsonify({"created": created})
-
 
 @app.route("/api/se/<int:se_id>/set-reps", methods=["POST"])
 def api_set_reps_actual(se_id):

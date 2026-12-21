@@ -4,15 +4,15 @@
 
 | サービス | 種別 | 説明 |
 |---|---|---|
-| workout-db (Flask) | Web Service | Python Flask + psycopg2 |
+| web (Flask) | Web Service | Python Flask + psycopg2 |
 | PostgreSQL | Database | Railway managed Postgres |
-| workout-db-frontend | Web Service | Next.js App Router |
+| workout-db (Next.js) | Web Service | Next.js App Router |
 
 ---
 
 ## Railway ダッシュボード設定値一覧
 
-### Flask サービス（`workout-db`）
+### Flask サービス（`web`）
 
 | 項目 | 設定値 |
 |---|---|
@@ -34,7 +34,7 @@
 
 ---
 
-### Next.js サービス（`workout-db-frontend`）
+### Next.js サービス（`workout-db`）
 
 | 項目 | 設定値 |
 |---|---|
@@ -50,7 +50,7 @@
 
 | 変数名 | 説明 | 備考 |
 |---|---|---|
-| `API_ORIGIN` | Flask サービスの Private Networking 内部 URL | `http://<service>.railway.internal:5000` |
+| `API_ORIGIN` | Flask サービスの Private Networking 内部 URL | `http://web.railway.internal:8080` |
 | `API_TOKEN` | Flask 側と**同じ**値 | |
 | `APP_PASSWORD` | ブラウザ向けログインパスワード | 未設定だと本番で認証拒否（fail-close） |
 | `AUTH_SECRET` | セッション Cookie 署名キー | 32 文字以上のランダム文字列。未設定だと本番で認証拒否 |
@@ -138,7 +138,7 @@ Flask 側の `API_TOKEN` と Next.js 側の `API_TOKEN` が一致しているか
 
 ### Next.js が Flask に繋がらない (502/ECONNREFUSED)
 
-1. `API_ORIGIN` が正しい Railway 内部 URL (`http://<service>.railway.internal:5000`) になっているか確認する。
+1. `API_ORIGIN` が正しい Railway 内部 URL (`http://web.railway.internal:8080`) になっているか確認する。
 2. Flask サービスが起動済みか Railway ダッシュボードのログで確認する。
 3. IPv6 接続エラーが出る場合は「Gunicorn IPv6 対応」セクションを参照。
 
