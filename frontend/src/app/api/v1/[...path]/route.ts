@@ -43,7 +43,6 @@ async function proxy(req: NextRequest, path: string[]): Promise<NextResponse> {
   // Send undefined (no body) when body is empty to avoid UND_ERR_REQ_CONTENT_LENGTH_MISMATCH
   const body = bodyText || undefined;
 
-  console.log(`[proxy] ${req.method} ${upstream}`);
   let res: Response;
   try {
     res = await fetch(upstream, {
@@ -53,12 +52,10 @@ async function proxy(req: NextRequest, path: string[]): Promise<NextResponse> {
       cache: "no-store",
       signal: AbortSignal.timeout(25000),
     });
-    console.log(`[proxy] ${req.method} ${upstream} → ${res.status}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "upstream unreachable";
-    console.error(`[proxy] ${req.method} ${upstream} threw: ${msg}`, err);
     return NextResponse.json(
-      { error: { code: "upstream_error", message: `[${upstream}] ${msg}` } },
+      { error: { code: "upstream_error", message: msg } },
       { status: 502 }
     );
   }

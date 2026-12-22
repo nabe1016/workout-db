@@ -3,7 +3,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { TodayInfo, HomeStats } from "@/types/api";
-import { apiFetch, ApiResponseError } from "@/lib/api";
 
 type ExpMode = "total" | "month" | "week" | "today";
 const EXP_CYCLE: ExpMode[] = ["total", "month", "week", "today"];
@@ -23,8 +22,8 @@ const STATUS_MAP = {
   },
   planned: {
     label: "トレーニング予定",
-    cta: { label: "セッション開始", href: "/sessions" },
-    description: "今日のルーティンが設定されています",
+    cta: { label: "セッション開始", href: "/sessions/new" },
+    description: "今日のトレーニングを始めましょう",
     accent: "var(--color-primary-text)",
   },
   in_progress: {
@@ -48,7 +47,6 @@ interface Props {
 
 export function TodayHeroCard({ today, stats }: Props) {
   const router = useRouter();
-  const [starting, setStarting] = useState(false);
   const [expModeIdx, setExpModeIdx] = useState(0);
   const map = STATUS_MAP[today.status];
 
@@ -68,33 +66,8 @@ export function TodayHeroCard({ today, stats }: Props) {
   const ctaHref =
     map.cta && today.session_id ? `/sessions/${today.session_id}` : map.cta?.href ?? "/sessions";
 
-  async function handleStartSession() {
-    const routineId =
-      (today.plan as Record<string, unknown> | null)?.my_set_id ??
-      (today.schedule as Record<string, unknown> | null)?.my_set_id;
-    if (!routineId) {
-      router.push("/sessions/new");
-      return;
-    }
-    setStarting(true);
-    try {
-      const res = await apiFetch<{ session_id: number }>("/sessions", {
-        method: "POST",
-        body: JSON.stringify({ routine_id: routineId }),
-      });
-      router.push(`/sessions/${res.session_id}`);
-    } catch (err) {
-      if (err instanceof ApiResponseError && err.status === 409) {
-        const body = err.body as { session_id?: number };
-        if (body?.session_id) {
-          router.push(`/sessions/${body.session_id}`);
-          return;
-        }
-      }
-      router.push("/sessions/new");
-    } finally {
-      setStarting(false);
-    }
+  function handleStartSession() {
+    router.push("/sessions/new");
   }
 
   return (
@@ -157,11 +130,10 @@ export function TodayHeroCard({ today, stats }: Props) {
       {today.status === "planned" && (
         <button
           onClick={handleStartSession}
-          disabled={starting}
           className="mt-3 flex items-center justify-center w-full py-2.5 rounded-lg font-medium text-sm min-h-[44px]"
-          style={{ background: "var(--color-primary)", color: "#fff", opacity: starting ? 0.7 : 1 }}
+          style={{ background: "var(--color-primary)", color: "#fff" }}
         >
-          {starting ? "準備中..." : "セッション開始"}
+          セッション開始
         </button>
       )}
 
