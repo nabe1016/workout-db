@@ -232,9 +232,14 @@ def update_session(session_id: int, session_date, start_time, end_time, rep_coun
 
 
 def delete_session(session_id: int) -> None:
-    with _conn() as conn:
-        cur = conn.cursor()
-        cur.execute("DELETE FROM workout_sessions WHERE id = %s", (session_id,))
+    conn = _conn()
+    try:
+        with conn:
+            cur = conn.cursor()
+            cur.execute("SET lock_timeout = '10s'")
+            cur.execute("DELETE FROM workout_sessions WHERE id = %s", (session_id,))
+    finally:
+        conn.close()
 
 
 def recalculate_session_exp(session_id: int) -> None:
