@@ -36,10 +36,12 @@ async function proxy(req: NextRequest, path: string[]): Promise<NextResponse> {
     headers["Authorization"] = `Bearer ${API_TOKEN}`;
   }
 
-  const body =
+  const bodyText =
     req.method !== "GET" && req.method !== "HEAD"
       ? await req.text()
       : undefined;
+  // Send undefined (no body) when body is empty to avoid UND_ERR_REQ_CONTENT_LENGTH_MISMATCH
+  const body = bodyText || undefined;
 
   console.log(`[proxy] ${req.method} ${upstream}`);
   let res: Response;
