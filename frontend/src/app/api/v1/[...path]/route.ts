@@ -49,6 +49,7 @@ async function proxy(req: NextRequest, path: string[]): Promise<NextResponse> {
       headers,
       body,
       cache: "no-store",
+      signal: AbortSignal.timeout(25000),
     });
     console.log(`[proxy] ${req.method} ${upstream} → ${res.status}`);
   } catch (err) {

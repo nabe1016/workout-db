@@ -236,7 +236,8 @@ def delete_session(session_id: int) -> None:
     try:
         with conn:
             cur = conn.cursor()
-            cur.execute("SET lock_timeout = '10s'")
+            cur.execute("SET statement_timeout = 15000")
+            cur.execute("SET lock_timeout = 10000")
             cur.execute("DELETE FROM workout_sessions WHERE id = %s", (session_id,))
     finally:
         conn.close()
