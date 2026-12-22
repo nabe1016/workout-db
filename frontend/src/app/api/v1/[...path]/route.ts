@@ -55,7 +55,7 @@ async function proxy(req: NextRequest, path: string[]): Promise<NextResponse> {
     const msg = err instanceof Error ? err.message : "upstream unreachable";
     console.error(`[proxy] ${req.method} ${upstream} threw: ${msg}`, err);
     return NextResponse.json(
-      { error: { code: "upstream_error", message: msg } },
+      { error: { code: "upstream_error", message: `[${upstream}] ${msg}` } },
       { status: 502 }
     );
   }
