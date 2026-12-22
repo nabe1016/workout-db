@@ -47,7 +47,7 @@ interface Props {
 
 export function TodayHeroCard({ today, stats }: Props) {
   const router = useRouter();
-  const [expModeIdx, setExpModeIdx] = useState(0);
+  const [expModeIdx, setExpModeIdx] = useState(2); // 週間EXPをデフォルト
   const map = STATUS_MAP[today.status];
 
   const expMode = EXP_CYCLE[expModeIdx];
@@ -126,8 +126,8 @@ export function TodayHeroCard({ today, stats }: Props) {
         </div>
       </div>
 
-      {/* planned: POST to create session, then navigate */}
-      {today.status === "planned" && (
+      {/* rest / planned: セッション開始ボタン */}
+      {(today.status === "rest" || today.status === "planned") && (
         <button
           onClick={handleStartSession}
           className="mt-3 flex items-center justify-center w-full py-2.5 rounded-lg font-medium text-sm min-h-[44px]"
@@ -146,26 +146,6 @@ export function TodayHeroCard({ today, stats }: Props) {
         >
           {map.cta.label}
         </Link>
-      )}
-
-      {/* 休養日: 控えめな導線 */}
-      {today.status === "rest" && (
-        <div className="mt-3 flex gap-2">
-          <Link
-            href="/schedule"
-            className="flex-1 flex items-center justify-center py-2 rounded-lg text-xs min-h-[44px]"
-            style={{ background: "var(--color-surface-high)", color: "var(--color-text-muted)" }}
-          >
-            スケジュール編集
-          </Link>
-          <Link
-            href="/sessions/new"
-            className="flex-1 flex items-center justify-center py-2 rounded-lg text-xs min-h-[44px]"
-            style={{ background: "var(--color-surface-high)", color: "var(--color-text-muted)" }}
-          >
-            臨時セッション
-          </Link>
-        </div>
       )}
     </div>
   );
