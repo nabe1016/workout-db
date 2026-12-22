@@ -354,26 +354,35 @@ def patch_session_exercise(se_id: int):
 @bp.route("/sessions", methods=["POST"])
 def create_session():
     data = request.get_json(force=True) or {}
+    copy_from_id = data.get("copy_from_session_id")
     routine_id = data.get("routine_id") or data.get("my_set_id")
-    if not routine_id:
-        return _err("missing_field", "routine_id required")
-    routine = db.get_my_set(int(routine_id))
-    if routine is None:
-        return _err("not_found", "routine not found", 404)
+
+    # Validate inputs before writing anything
+    if copy_from_id and db.get_session(int(copy_from_id)) is None:
+        return _err("not_found", "source session not found", 404)
+    if routine_id and not copy_from_id:
+        if db.get_my_set(int(routine_id)) is None:
+            return _err("not_found", "routine not found", 404)
 
     # Return 409 if today already has a session
     existing = db.get_today_session()
     if existing:
         return jsonify({
-            "error": {"code": "conflict", "message": "Today's session already exists"},
+            "error": {"code": "conflict", "message": "今日のセッションはすでに存在します"},
             "session_id": existing["id"],
         }), 409
 
     today = _today()
     now_str = _now_jst_str()
     session_id = db.create_session(today, now_str, None, None)
-    db.copy_my_set_to_session(int(routine_id), session_id)
     db.record_session_start(session_id)
+
+    if copy_from_id:
+        db.copy_exercises_to_session(int(copy_from_id), session_id, "full")
+    elif routine_id:
+        db.copy_my_set_to_session(int(routine_id), session_id)
+    # else: blank session — no exercises added
+
     session, exercises = db.get_session_with_exercises(session_id)
     return jsonify({
         "session_id": session_id,
