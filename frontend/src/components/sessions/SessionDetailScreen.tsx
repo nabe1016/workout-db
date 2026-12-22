@@ -6,6 +6,7 @@ import { apiFetch } from "@/lib/api";
 import type { SessionDetailResponse, SessionExercise, ToggleSetResult } from "@/types/api";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorRetry } from "@/components/ui/ErrorRetry";
+import { Trash2 } from "lucide-react";
 
 function getSetCompleted(ex: SessionExercise, n: number): boolean {
   const key = `set${n}_completed` as keyof SessionExercise;
@@ -58,6 +59,50 @@ function SetButton({
       }}
     >
       {label}
+    </button>
+  );
+}
+
+function DeleteButton({ sessionId }: { sessionId: number }) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const del = useMutation({
+    mutationFn: () =>
+      apiFetch(`/sessions/${sessionId}`, { method: "DELETE" }),
+    onSuccess: () => router.replace("/sessions"),
+  });
+
+  if (confirming) {
+    return (
+      <div className="flex items-center gap-2">
+        <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>削除しますか？</span>
+        <button
+          onClick={() => del.mutate()}
+          disabled={del.isPending}
+          className="text-xs font-semibold px-2 py-1 rounded-md"
+          style={{ background: "var(--color-danger)", color: "#fff", opacity: del.isPending ? 0.6 : 1 }}
+        >
+          削除
+        </button>
+        <button
+          onClick={() => setConfirming(false)}
+          className="text-xs px-2 py-1 rounded-md"
+          style={{ background: "var(--color-surface-high)", color: "var(--color-text-muted)" }}
+        >
+          キャンセル
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      onClick={() => setConfirming(true)}
+      className="p-1.5 rounded-lg"
+      style={{ color: "var(--color-text-muted)" }}
+      aria-label="セッションを削除"
+    >
+      <Trash2 size={16} />
     </button>
   );
 }
@@ -155,9 +200,14 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
       <div>
         <div className="flex items-baseline justify-between">
           <h1 className="text-lg font-bold">{session.session_date}</h1>
-          <span className="font-bold text-lg" style={{ color: "var(--color-primary-text)" }}>
-            {totalExp.toLocaleString()} EXP
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="font-bold text-lg" style={{ color: "var(--color-primary-text)" }}>
+              {totalExp.toLocaleString()} EXP
+            </span>
+            {!session.finished_at && (
+              <DeleteButton sessionId={sessionId} />
+            )}
+          </div>
         </div>
         <div className="flex gap-3 mt-2 text-xs flex-wrap">
           <span style={{ color: "var(--color-upper)" }}>上肢 {category_exp.上肢.toLocaleString()}</span>
