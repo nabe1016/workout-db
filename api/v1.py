@@ -395,10 +395,14 @@ def create_session():
 
 @bp.route("/sessions/<int:session_id>", methods=["DELETE"])
 def delete_session(session_id: int):
+    import sys
+    print(f"[DELETE] /sessions/{session_id} received", flush=True, file=sys.stderr)
     session = db.get_session(session_id)
     if session is None:
+        print(f"[DELETE] session {session_id} not found", flush=True, file=sys.stderr)
         return _err("not_found", "session not found", 404)
     db.delete_session(session_id)
+    print(f"[DELETE] session {session_id} deleted ok", flush=True, file=sys.stderr)
     return jsonify({"ok": True, "deleted_id": session_id})
 
 
