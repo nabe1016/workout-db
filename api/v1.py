@@ -308,14 +308,17 @@ def patch_session_exercise(se_id: int):
         if isinstance(sn, int) and sn in range(1, 7):
             db.save_set_reps_actual(se_id, sn, data["reps_actual"])
 
-    # --- weight_to_orm (back-calculate 1RM from working weight) ---
+    # --- weight_to_orm (back-calculate 1RM from working weight, optionally update reps) ---
     if "weight_to_orm" in data:
         weight = data["weight_to_orm"]
         pct = float(data.get("pct") or 80.0)
         if not weight or float(weight) <= 0:
             return _err("invalid_value", "weight_to_orm must be > 0")
         orm = round(float(weight) / (pct / 100), 1)
-        result = db.quick_edit_se(se_id, one_rep_max=orm)
+        kwargs = {"one_rep_max": orm}
+        if data.get("reps"):
+            kwargs["reps"] = int(data["reps"])
+        result = db.quick_edit_se(se_id, **kwargs)
         if result is None:
             return _err("not_found", "session exercise not found", 404)
         return jsonify(result)

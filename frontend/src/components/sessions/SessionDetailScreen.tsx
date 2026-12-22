@@ -6,7 +6,20 @@ import { apiFetch } from "@/lib/api";
 import type { SessionDetailResponse, SessionExercise, ToggleSetResult } from "@/types/api";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorRetry } from "@/components/ui/ErrorRetry";
-import { Trash2 } from "lucide-react";
+import { Trash2, Pencil, Check, X } from "lucide-react";
+
+/** ウェイト選択肢: 2.5kg刻み 0〜200kg + 現在値を追加してソート */
+function buildWeightOptions(current: number | null | undefined): number[] {
+  const opts = new Set<number>();
+  for (let w = 0; w <= 200; w += 2.5) {
+    opts.add(Math.round(w * 10) / 10);
+  }
+  if (current != null && current > 0) opts.add(Math.round(current * 10) / 10);
+  return Array.from(opts).sort((a, b) => a - b);
+}
+
+/** Rep数選択肢: 1〜30 */
+const REPS_OPTIONS = Array.from({ length: 30 }, (_, i) => i + 1);
 
 function getSetCompleted(ex: SessionExercise, n: number): boolean {
   const key = `set${n}_completed` as keyof SessionExercise;
@@ -120,6 +133,9 @@ function DeleteButton({ sessionId }: { sessionId: number }) {
 export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
   const router = useRouter();
   const [finishing, setFinishing] = useState(false);
+  const [editingSeId, setEditingSeId] = useState<number | null>(null);
+  const [editWeight, setEditWeight] = useState<string>("");
+  const [editReps, setEditReps] = useState<string>("");
   const qc = useQueryClient();
   const { data, isLoading, isError, error, refetch } = useQuery<SessionDetailResponse>({
     queryKey: ["session", sessionId],
@@ -174,6 +190,28 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
     },
   });
+
+  const quickEdit = useMutation({
+    mutationFn: ({ seId, weight, reps }: { seId: number; weight: number | null; reps: number }) => {
+      const body = weight != null
+        ? { weight_to_orm: weight, reps }
+        : { reps };
+      return apiFetch(`/session-exercises/${seId}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      });
+    },
+    onSuccess: () => {
+      setEditingSeId(null);
+      qc.invalidateQueries({ queryKey: ["session", sessionId] });
+    },
+  });
+
+  function openEditor(ex: SessionExercise) {
+    setEditingSeId(ex.id);
+    setEditWeight(ex.weight_setting != null ? String(ex.weight_setting) : "");
+    setEditReps(String(ex.reps ?? 8));
+  }
 
   async function handleFinish() {
     setFinishing(true);
@@ -249,11 +287,90 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
                 </span>
               </div>
 
-              <div className="text-xs mb-3" style={{ color: "var(--color-text-muted)" }}>
-                {ex.weight_setting ?? "—"} kg × {ex.reps} reps
-                {ex.load_mode === "low" && " (低負荷)"}
-                {ex.bar_weight ? ` / バー ${ex.bar_weight}kg` : ""}
-              </div>
+              {/* ウェイト・Rep数 — 未完了セッションはタップで編集 */}
+              {!session.finished_at && editingSeId === ex.id ? (
+                <div className="mb-3 flex flex-col gap-2">
+                  <div className="flex gap-2 items-center flex-wrap">
+                    {ex.weight_setting != null && (
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>ウェイト</span>
+                        <select
+                          value={editWeight}
+                          onChange={(e) => setEditWeight(e.target.value)}
+                          className="rounded-lg px-2 py-1.5 text-sm font-medium min-h-[36px]"
+                          style={{
+                            background: "var(--color-surface-high)",
+                            color: "var(--color-text)",
+                            border: "1px solid var(--color-border)",
+                          }}
+                        >
+                          {buildWeightOptions(ex.weight_setting).map((w) => (
+                            <option key={w} value={w}>{w} kg</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Rep数</span>
+                      <select
+                        value={editReps}
+                        onChange={(e) => setEditReps(e.target.value)}
+                        className="rounded-lg px-2 py-1.5 text-sm font-medium min-h-[36px]"
+                        style={{
+                          background: "var(--color-surface-high)",
+                          color: "var(--color-text)",
+                          border: "1px solid var(--color-border)",
+                        }}
+                      >
+                        {REPS_OPTIONS.map((r) => (
+                          <option key={r} value={r}>{r} reps</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() =>
+                        quickEdit.mutate({
+                          seId: ex.id,
+                          weight: ex.weight_setting != null ? parseFloat(editWeight) : null,
+                          reps: parseInt(editReps),
+                        })
+                      }
+                      disabled={quickEdit.isPending}
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold min-h-[36px]"
+                      style={{ background: "var(--color-primary)", color: "#fff", opacity: quickEdit.isPending ? 0.7 : 1 }}
+                    >
+                      <Check size={12} /> 更新
+                    </button>
+                    <button
+                      onClick={() => setEditingSeId(null)}
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs min-h-[36px]"
+                      style={{ background: "var(--color-surface-high)", color: "var(--color-text-muted)" }}
+                    >
+                      <X size={12} /> キャンセル
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mb-3 flex items-center gap-2">
+                  <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+                    {ex.weight_setting ?? "—"} kg × {ex.reps} reps
+                    {ex.load_mode === "low" && " (低負荷)"}
+                    {ex.bar_weight ? ` / バー ${ex.bar_weight}kg` : ""}
+                  </span>
+                  {!session.finished_at && (
+                    <button
+                      onClick={() => openEditor(ex)}
+                      className="flex items-center justify-center rounded"
+                      style={{ color: "var(--color-text-muted)", minWidth: 28, minHeight: 28 }}
+                      aria-label="編集"
+                    >
+                      <Pencil size={12} />
+                    </button>
+                  )}
+                </div>
+              )}
 
               <div className="flex flex-wrap gap-2">
                 {setNums.map((n) => (
