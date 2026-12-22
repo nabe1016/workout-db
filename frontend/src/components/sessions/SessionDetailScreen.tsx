@@ -66,11 +66,21 @@ function SetButton({
 function DeleteButton({ sessionId }: { sessionId: number }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const del = useMutation({
     mutationFn: () =>
       apiFetch(`/sessions/${sessionId}`, { method: "DELETE" }),
     onSuccess: () => router.replace("/sessions"),
+    onError: (err: Error) => setErrorMsg(err.message),
   });
+
+  if (errorMsg) {
+    return (
+      <span className="text-xs" style={{ color: "var(--color-danger)" }}>
+        {errorMsg}
+      </span>
+    );
+  }
 
   if (confirming) {
     return (
@@ -79,14 +89,14 @@ function DeleteButton({ sessionId }: { sessionId: number }) {
         <button
           onClick={() => del.mutate()}
           disabled={del.isPending}
-          className="text-xs font-semibold px-2 py-1 rounded-md"
+          className="text-xs font-semibold px-3 py-2 rounded-md min-h-[36px]"
           style={{ background: "var(--color-danger)", color: "#fff", opacity: del.isPending ? 0.6 : 1 }}
         >
           削除
         </button>
         <button
           onClick={() => setConfirming(false)}
-          className="text-xs px-2 py-1 rounded-md"
+          className="text-xs px-3 py-2 rounded-md min-h-[36px]"
           style={{ background: "var(--color-surface-high)", color: "var(--color-text-muted)" }}
         >
           キャンセル
@@ -98,11 +108,11 @@ function DeleteButton({ sessionId }: { sessionId: number }) {
   return (
     <button
       onClick={() => setConfirming(true)}
-      className="p-1.5 rounded-lg"
-      style={{ color: "var(--color-text-muted)" }}
+      className="flex items-center justify-center rounded-lg"
+      style={{ color: "var(--color-text-muted)", minWidth: 44, minHeight: 44 }}
       aria-label="セッションを削除"
     >
-      <Trash2 size={16} />
+      <Trash2 size={20} />
     </button>
   );
 }
