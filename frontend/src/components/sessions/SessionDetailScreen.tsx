@@ -262,6 +262,17 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
     },
   });
 
+  const completeToggle = useMutation({
+    mutationFn: (seId: number) =>
+      apiFetch(`/session-exercises/${seId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ action: "complete" }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["session", sessionId] });
+    },
+  });
+
   const quickEdit = useMutation({
     mutationFn: ({ seId, weight, reps }: { seId: number; weight: number | null; reps: number }) => {
       const body = weight != null ? { weight_to_orm: weight, reps } : { reps };
@@ -375,14 +386,27 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 {!session.finished_at && (
-                  <button
-                    onClick={() => skipToggle.mutate(ex.id)}
-                    disabled={skipToggle.isPending}
-                    className="text-xs px-2 py-1 rounded min-h-[32px]"
-                    style={{ color: "var(--color-text-muted)", background: "var(--color-surface-high)" }}
-                  >
-                    スキップ
-                  </button>
+                  <>
+                    <button
+                      onClick={() => completeToggle.mutate(ex.id)}
+                      disabled={completeToggle.isPending}
+                      className="text-xs px-2 py-1 rounded min-h-[32px] font-semibold"
+                      style={{
+                        color: ex.completed ? "#000" : "var(--color-accent)",
+                        background: ex.completed ? "var(--color-accent)" : "var(--color-surface-high)",
+                      }}
+                    >
+                      完了
+                    </button>
+                    <button
+                      onClick={() => skipToggle.mutate(ex.id)}
+                      disabled={skipToggle.isPending}
+                      className="text-xs px-2 py-1 rounded min-h-[32px]"
+                      style={{ color: "var(--color-text-muted)", background: "var(--color-surface-high)" }}
+                    >
+                      スキップ
+                    </button>
+                  </>
                 )}
                 <span className="text-sm font-bold" style={{ color: "var(--color-primary-text)" }}>
                   {(ex.exp_earned ?? 0).toLocaleString()} EXP
