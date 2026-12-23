@@ -371,11 +371,20 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
         }
 
         const setNums = buildSetNums(ex);
+        const doneCount = [1,2,3,4,5,6,7,8,9,10].filter((n) => getSetCompleted(ex, n)).length;
+        const isCompleted = !!ex.completed;
         return (
           <div
             key={ex.id}
             className="p-4 rounded-[var(--radius-card)]"
-            style={{ background: "var(--color-surface)", border: "1px solid var(--color-border)" }}
+            style={{
+              background: isCompleted
+                ? "color-mix(in srgb, var(--color-accent) 10%, var(--color-surface))"
+                : "var(--color-surface)",
+              border: isCompleted
+                ? "1px solid color-mix(in srgb, var(--color-accent) 50%, var(--color-border))"
+                : "1px solid var(--color-border)",
+            }}
           >
             <div className="flex items-start justify-between mb-2">
               <div className="flex-1 min-w-0">
@@ -393,7 +402,7 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
                       disabled={completeToggle.isPending}
                       className="flex items-center justify-center rounded min-h-[36px] min-w-[36px] text-lg"
                       style={{
-                        background: ex.completed ? "var(--color-accent)" : "var(--color-surface-high)",
+                        background: isCompleted ? "var(--color-accent)" : "var(--color-surface-high)",
                         opacity: completeToggle.isPending ? 0.6 : 1,
                       }}
                       aria-label="完了"
@@ -420,30 +429,37 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
               </div>
             </div>
 
-            {/* ウェイト・Rep数 */}
-            {!session.finished_at ? (
-              <ExerciseWeightRepsEditor
-                ex={ex}
-                onSave={(seId, weight, reps) => quickEdit.mutate({ seId, weight, reps })}
-              />
-            ) : (
-              <div className="mb-3 text-xs" style={{ color: "var(--color-text-muted)" }}>
-                {ex.weight_setting ?? "—"} kg × {ex.reps} reps
-                {ex.load_mode === "low" && " (低負荷)"}
-                {ex.bar_weight ? ` / バー ${ex.bar_weight}kg` : ""}
+            {/* 完了時: サマリー表示 / 未完了: エディター + セットボタン */}
+            {isCompleted && !session.finished_at ? (
+              <div className="text-sm font-medium mt-1" style={{ color: "var(--color-text)" }}>
+                {ex.weight_setting ?? "—"} kg × {ex.reps} REP × {doneCount}set
               </div>
+            ) : (
+              <>
+                {!session.finished_at ? (
+                  <ExerciseWeightRepsEditor
+                    ex={ex}
+                    onSave={(seId, weight, reps) => quickEdit.mutate({ seId, weight, reps })}
+                  />
+                ) : (
+                  <div className="mb-3 text-xs" style={{ color: "var(--color-text-muted)" }}>
+                    {ex.weight_setting ?? "—"} kg × {ex.reps} reps
+                    {ex.load_mode === "low" && " (低負荷)"}
+                    {ex.bar_weight ? ` / バー ${ex.bar_weight}kg` : ""}
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {setNums.map((n) => (
+                    <SetButton
+                      key={n}
+                      ex={ex}
+                      setNum={n}
+                      onToggle={(seId, setNum) => toggle.mutate({ seId, setNum })}
+                    />
+                  ))}
+                </div>
+              </>
             )}
-
-            <div className="flex flex-wrap gap-2">
-              {setNums.map((n) => (
-                <SetButton
-                  key={n}
-                  ex={ex}
-                  setNum={n}
-                  onToggle={(seId, setNum) => toggle.mutate({ seId, setNum })}
-                />
-              ))}
-            </div>
 
             {ex.prev_weight != null && (
               <div className="mt-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
