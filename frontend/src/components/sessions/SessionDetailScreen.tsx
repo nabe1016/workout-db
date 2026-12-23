@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
@@ -471,8 +472,15 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
         );
       })}
 
-      {/* Finish session button — hidden once finished */}
-      {!data.session.finished_at && (
+      {data.session.finished_at ? (
+        <Link
+          href={`/sessions/${sessionId}/finish`}
+          className="w-full py-3 rounded-[var(--radius-card)] font-bold text-sm min-h-[44px] mt-2 flex items-center justify-center"
+          style={{ background: "var(--color-surface-high)", color: "var(--color-text-muted)" }}
+        >
+          結果を見る
+        </Link>
+      ) : (
         <button
           onClick={handleFinish}
           disabled={finishing}
