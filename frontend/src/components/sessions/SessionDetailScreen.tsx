@@ -312,8 +312,15 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <div className="flex items-baseline justify-between">
+      <div
+        className="sticky z-20 -mx-4 px-4 py-3"
+        style={{
+          top: "3rem",
+          background: "var(--color-background)",
+          borderBottom: "1px solid var(--color-border)",
+        }}
+      >
+        <div className="flex items-center justify-between">
           <h1 className="text-lg font-bold">{session.session_date}</h1>
           <div className="flex items-center gap-3">
             <span className="font-bold text-lg" style={{ color: "var(--color-primary-text)" }}>
@@ -324,7 +331,7 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
             )}
           </div>
         </div>
-        <div className="flex gap-3 mt-2 text-xs flex-wrap">
+        <div className="flex gap-3 mt-1 text-xs flex-wrap">
           <span style={{ color: "var(--color-upper)" }}>上肢 {category_exp.上肢.toLocaleString()}</span>
           <span style={{ color: "var(--color-lower)" }}>下肢 {category_exp.下肢.toLocaleString()}</span>
           <span style={{ color: "var(--color-core)" }}>体幹 {category_exp.体幹.toLocaleString()}</span>
