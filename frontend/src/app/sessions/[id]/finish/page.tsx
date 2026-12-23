@@ -6,7 +6,7 @@ import { apiFetch } from "@/lib/api";
 import type { CategoryExp, SessionAnalytics } from "@/types/api";
 import { Dumbbell, Zap, Scale, Brain, TrendingUp, TrendingDown, Minus, Calendar, ChevronRight } from "lucide-react";
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, Cell,
+  BarChart, Bar, XAxis, YAxis, Tooltip, Cell, ReferenceLine, CartesianGrid,
 } from "recharts";
 
 interface AdviceItem {
@@ -75,31 +75,49 @@ function ExpHistoryChart({
   const tickFormatter = (_: string, index: number) =>
     index % 3 === 0 ? data[index]?.date ?? "" : "";
 
-  const BAR_WIDTH = 20;
-  const chartWidth = Math.max(data.length * BAR_WIDTH + 60, 320);
+  // Week boundary indices (every 7 days) for reference lines
+  const weekBoundaries = data
+    .map((d, i) => ({ ...d, i }))
+    .filter((_, i) => i > 0 && i % 7 === 0)
+    .map((d) => d.date);
+
+  const BAR_WIDTH = 22;
+  const chartWidth = Math.max(data.length * BAR_WIDTH + 50, 320);
 
   return (
     <Card className="overflow-hidden">
       <div className="text-xs font-semibold mb-1" style={{ color: "var(--color-text-muted)" }}>
         EXP 履歴（過去30日）
       </div>
-      <div className="text-[10px] mb-3" style={{ color: "var(--color-text-muted)" }}>
-        ← スライドして確認
+      <div className="text-[10px] mb-2" style={{ color: "var(--color-text-muted)" }}>
+        左右にスライドして確認 · 縦線 = 週の区切り
       </div>
-      {/* Scrollable container */}
-      <div className="overflow-x-auto -mx-4 px-4" style={{ WebkitOverflowScrolling: "touch" }}>
+      {/* Scrollable container — scroll to right edge (most recent) on mount */}
+      <div
+        ref={(el) => { if (el) el.scrollLeft = el.scrollWidth; }}
+        className="overflow-x-auto -mx-4 px-4"
+        style={{ WebkitOverflowScrolling: "touch" }}
+      >
         <div style={{ width: chartWidth }}>
           <BarChart
             width={chartWidth}
-            height={130}
+            height={140}
             data={data}
-            margin={{ top: 4, right: 8, left: -28, bottom: 0 }}
-            barSize={12}
+            margin={{ top: 4, right: 8, left: -24, bottom: 0 }}
+            barSize={10}
+            barGap={4}
           >
+            {/* Subtle horizontal grid only */}
+            <CartesianGrid
+              vertical={false}
+              stroke="var(--color-border)"
+              strokeOpacity={0.5}
+              strokeDasharray="2 4"
+            />
             <XAxis
               dataKey="date"
               tick={{ fontSize: 9, fill: "var(--color-text-muted)" }}
-              axisLine={false}
+              axisLine={{ stroke: "var(--color-border)", strokeOpacity: 0.6 }}
               tickLine={false}
               tickFormatter={tickFormatter}
               interval={0}
@@ -109,7 +127,7 @@ function ExpHistoryChart({
               axisLine={false}
               tickLine={false}
               tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v))}
-              width={36}
+              width={32}
             />
             <Tooltip
               contentStyle={{
@@ -124,8 +142,19 @@ function ExpHistoryChart({
                   ? ["休養日", ""]
                   : [Number(v).toLocaleString() + " EXP", ""]
               }
-              labelStyle={{ color: "var(--color-text-muted)" }}
+              labelStyle={{ color: "var(--color-text-muted)", marginBottom: 2 }}
             />
+            {/* Week boundary vertical lines */}
+            {weekBoundaries.map((date) => (
+              <ReferenceLine
+                key={date}
+                x={date}
+                stroke="var(--color-border)"
+                strokeWidth={1.5}
+                strokeDasharray="3 2"
+                strokeOpacity={0.8}
+              />
+            ))}
             <Bar dataKey="exp" radius={[3, 3, 0, 0]}>
               {data.map((entry) => {
                 const isCurrent = entry.date === shortDate;
@@ -140,7 +169,7 @@ function ExpHistoryChart({
                         ? "var(--color-accent)"
                         : "var(--color-surface-high)"
                     }
-                    opacity={isTraining || isCurrent ? 1 : 0.4}
+                    opacity={isTraining || isCurrent ? 1 : 0.35}
                   />
                 );
               })}
@@ -201,6 +230,59 @@ function MuscleStimulationCard({ muscleList }: { muscleList: { name: string; exp
   );
 }
 
+// Delta badge for weight / reps
+function DeltaBadge({ delta, unit }: { delta: number | null; unit: string }) {
+  if (delta === null) return null;
+  if (delta === 0) return (
+    <span className="flex items-center gap-0.5 text-[10px]" style={{ color: "var(--color-text-muted)" }}>
+      <Minus size={11} />{unit}
+    </span>
+  );
+  const up = delta > 0;
+  return (
+    <span
+      className="flex items-center gap-0.5 text-[10px] font-bold"
+      style={{ color: up ? "var(--color-accent)" : "var(--color-danger)" }}
+    >
+      {up ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
+      {up ? "+" : ""}{unit === "%" ? `${delta}%` : `${delta > 0 ? "+" : ""}${delta}${unit}`}
+    </span>
+  );
+}
+
+// Sets badge — decrease = "セーブ", same/increase = normal
+function SetsBadge({ done, prev }: { done: number; prev: number | null }) {
+  if (prev === null) return null;
+  const delta = done - prev;
+  if (delta < 0) {
+    return (
+      <span
+        className="text-[10px] px-1.5 py-0.5 rounded-full font-medium"
+        style={{
+          background: "color-mix(in srgb, var(--color-text-muted) 15%, transparent)",
+          color: "var(--color-text-muted)",
+        }}
+      >
+        セーブ
+      </span>
+    );
+  }
+  if (delta > 0) {
+    return (
+      <span
+        className="text-[10px] px-1.5 py-0.5 rounded-full font-medium"
+        style={{
+          background: "color-mix(in srgb, var(--color-accent) 15%, transparent)",
+          color: "var(--color-accent)",
+        }}
+      >
+        +{delta}set
+      </span>
+    );
+  }
+  return null;
+}
+
 // Exercise growth cards
 function ExerciseGrowthCard({ items }: { items: SessionAnalytics["exercise_growth"] }) {
   if (!items.length) return null;
@@ -208,50 +290,64 @@ function ExerciseGrowthCard({ items }: { items: SessionAnalytics["exercise_growt
     <Card>
       <div className="text-xs font-semibold mb-3" style={{ color: "var(--color-text-muted)" }}>種目別 実績</div>
       <div className="flex flex-col divide-y" style={{ borderColor: "var(--color-border)" }}>
-        {items.map((ex, i) => {
-          const delta = ex.delta_weight;
-          const DeltaIcon = delta === null ? null : delta > 0 ? TrendingUp : delta < 0 ? TrendingDown : Minus;
-          const deltaColor = delta === null ? "var(--color-text-muted)" : delta > 0 ? "var(--color-accent)" : delta < 0 ? "var(--color-danger)" : "var(--color-text-muted)";
-          return (
-            <div key={i} className="py-3 first:pt-0 last:pb-0">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 mb-0.5">
-                    <span
-                      className="text-[10px] px-1.5 py-0.5 rounded-full font-medium shrink-0"
-                      style={{
-                        background: `color-mix(in srgb, ${BODY_PART_COLOR[ex.body_part] ?? "var(--color-primary)"} 15%, transparent)`,
-                        color: BODY_PART_COLOR[ex.body_part] ?? "var(--color-primary)",
-                      }}
-                    >
-                      {ex.body_part}
-                    </span>
-                    <span className="text-sm font-semibold truncate">{ex.name}</span>
+        {items.map((ex, i) => (
+          <div key={i} className="py-3 first:pt-0 last:pb-0">
+            {/* Header row */}
+            <div className="flex items-center gap-1.5 mb-2">
+              <span
+                className="text-[10px] px-1.5 py-0.5 rounded-full font-medium shrink-0"
+                style={{
+                  background: `color-mix(in srgb, ${BODY_PART_COLOR[ex.body_part] ?? "var(--color-primary)"} 15%, transparent)`,
+                  color: BODY_PART_COLOR[ex.body_part] ?? "var(--color-primary)",
+                }}
+              >
+                {ex.body_part}
+              </span>
+              <span className="text-sm font-semibold truncate flex-1">{ex.name}</span>
+              <span className="text-[10px] font-semibold shrink-0" style={{ color: "var(--color-accent)" }}>
+                {ex.exp_earned.toLocaleString()} EXP
+              </span>
+            </div>
+
+            {/* Metrics grid: weight (if any) | reps | sets */}
+            <div className={`grid gap-1 text-center ${ex.current_weight != null ? "grid-cols-3" : "grid-cols-2"}`}>
+              {/* Weight */}
+              {ex.current_weight != null && (
+                <div className="rounded-lg py-1.5 px-1" style={{ background: "var(--color-surface-high)" }}>
+                  <div className="text-xs font-bold">{ex.current_weight}<span className="text-[10px] font-normal ml-0.5">kg</span></div>
+                  <div className="text-[10px] mt-0.5 flex justify-center">
+                    <DeltaBadge delta={ex.delta_weight} unit="%" />
                   </div>
-                  <div className="text-xs mt-1" style={{ color: "var(--color-text-muted)" }}>
-                    {ex.current_weight != null ? `${ex.current_weight}kg × ` : ""}{ex.current_reps}rep × {ex.done_sets}set
-                    {ex.prev_weight != null && (
-                      <span className="ml-1.5">
-                        <span style={{ color: "var(--color-text-muted)" }}>前回: {ex.prev_weight}kg</span>
-                      </span>
-                    )}
+                  <div className="text-[9px] mt-0.5" style={{ color: "var(--color-text-muted)" }}>
+                    {ex.prev_weight != null ? `前回 ${ex.prev_weight}kg` : "初回"}
                   </div>
                 </div>
-                {DeltaIcon && delta !== null && (
-                  <div className="flex items-center gap-0.5 shrink-0 mt-0.5" style={{ color: deltaColor }}>
-                    <DeltaIcon size={13} />
-                    <span className="text-xs font-bold">{Math.abs(delta)}%</span>
-                  </div>
-                )}
+              )}
+
+              {/* Reps */}
+              <div className="rounded-lg py-1.5 px-1" style={{ background: "var(--color-surface-high)" }}>
+                <div className="text-xs font-bold">{ex.current_reps}<span className="text-[10px] font-normal ml-0.5">rep</span></div>
+                <div className="text-[10px] mt-0.5 flex justify-center">
+                  <DeltaBadge delta={ex.delta_reps} unit="rep" />
+                </div>
+                <div className="text-[9px] mt-0.5" style={{ color: "var(--color-text-muted)" }}>
+                  {ex.prev_reps != null ? `前回 ${ex.prev_reps}rep` : "初回"}
+                </div>
               </div>
-              <div className="mt-1.5 flex items-center gap-1">
-                <span className="text-[10px] font-semibold" style={{ color: "var(--color-accent)" }}>
-                  {ex.exp_earned.toLocaleString()} EXP
-                </span>
+
+              {/* Sets */}
+              <div className="rounded-lg py-1.5 px-1" style={{ background: "var(--color-surface-high)" }}>
+                <div className="text-xs font-bold">{ex.done_sets}<span className="text-[10px] font-normal ml-0.5">set</span></div>
+                <div className="text-[10px] mt-0.5 flex justify-center">
+                  <SetsBadge done={ex.done_sets} prev={ex.prev_sets} />
+                </div>
+                <div className="text-[9px] mt-0.5" style={{ color: "var(--color-text-muted)" }}>
+                  {ex.prev_sets != null ? `前回 ${ex.prev_sets}set` : "初回"}
+                </div>
               </div>
             </div>
-          );
-        })}
+          </div>
+        ))}
       </div>
     </Card>
   );

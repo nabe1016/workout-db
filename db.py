@@ -2823,7 +2823,13 @@ def get_session_analytics(session_id: int) -> dict:
         cur.execute("""
             SELECT DISTINCT ON (prev.exercise_id)
                    prev.exercise_id,
-                   prev.one_rep_max, prev.weight_setting, prev.reps,
+                   prev.weight_setting, prev.reps,
+                   (COALESCE(prev.set1_completed::int,0) + COALESCE(prev.set2_completed::int,0) +
+                    COALESCE(prev.set3_completed::int,0) + COALESCE(prev.set4_completed::int,0) +
+                    COALESCE(prev.set5_completed::int,0) + COALESCE(prev.set6_completed::int,0) +
+                    COALESCE(prev.set7_completed::int,0) + COALESCE(prev.set8_completed::int,0) +
+                    COALESCE(prev.set9_completed::int,0) + COALESCE(prev.set10_completed::int,0)
+                   ) AS prev_sets_done,
                    ws.session_date AS prev_date
             FROM session_exercises prev
             JOIN workout_sessions ws ON ws.id = prev.session_id
@@ -2846,9 +2852,15 @@ def get_session_analytics(session_id: int) -> dict:
             prev = prev_map.get(ex["exercise_id"])
             prev_weight = float(prev["weight_setting"]) if prev and prev.get("weight_setting") else None
             prev_reps = int(prev["reps"]) if prev and prev.get("reps") else None
+            prev_sets = int(prev["prev_sets_done"]) if prev and prev.get("prev_sets_done") else None
             delta_weight = None
+            delta_reps = None
             if cur_weight is not None and prev_weight and prev_weight > 0:
                 delta_weight = round((cur_weight - prev_weight) / prev_weight * 100, 1)
+            if cur_reps is not None and prev_reps is not None:
+                delta_reps = cur_reps - prev_reps
+            # sets: negative delta = "セーブ", positive/zero = show as normal
+            delta_sets = (done_sets - prev_sets) if prev_sets is not None else None
             exercise_growth.append({
                 "name": ex["exercise_name"],
                 "body_part": ex.get("body_part") or "",
@@ -2859,7 +2871,10 @@ def get_session_analytics(session_id: int) -> dict:
                 "exp_earned": int(ex.get("exp_earned") or 0),
                 "prev_weight": prev_weight,
                 "prev_reps": prev_reps,
+                "prev_sets": prev_sets,
                 "delta_weight": delta_weight,
+                "delta_reps": delta_reps,
+                "delta_sets": delta_sets,
             })
 
         # 6. Recommended muscles: categories with LOW weekly EXP relative to this session

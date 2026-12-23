@@ -197,7 +197,10 @@ export interface ExerciseGrowthItem {
   exp_earned: number;
   prev_weight: number | null;
   prev_reps: number | null;
+  prev_sets: number | null;
   delta_weight: number | null;
+  delta_reps: number | null;
+  delta_sets: number | null;
 }
 
 export interface SessionAnalytics {
