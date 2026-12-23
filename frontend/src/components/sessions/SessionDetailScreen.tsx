@@ -284,7 +284,7 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
     setFinishing(true);
     try {
       await apiFetch(`/sessions/${sessionId}/finish`, { method: "POST", body: JSON.stringify({}) });
-      router.push(`/sessions/${sessionId}/results`);
+      router.push(`/sessions/${sessionId}/finish`);
     } catch {
       // If results page not ready, just refresh
       qc.invalidateQueries({ queryKey: ["session", sessionId] });
