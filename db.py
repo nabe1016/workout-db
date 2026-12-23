@@ -2767,19 +2767,25 @@ def get_session_analytics(session_id: int) -> dict:
         """, (session_id,))
         exercises = [dict(r) for r in cur.fetchall()]
 
-        # 2. EXP history (last 10 finished sessions incl. this one)
+        # 2. EXP history — daily data for last 30 days (0 on rest days)
+        history_start = session["session_date"] - datetime.timedelta(days=29)
         cur.execute("""
             SELECT session_date, COALESCE(total_exp, 0) AS total_exp
             FROM workout_sessions
-            WHERE finished_at IS NOT NULL AND COALESCE(total_exp, 0) > 0
-            ORDER BY session_date DESC
-            LIMIT 10
-        """)
-        exp_rows = list(reversed(cur.fetchall()))
-        exp_history = [
-            {"date": r["session_date"].strftime("%-m/%-d"), "exp": int(r["total_exp"])}
-            for r in exp_rows
-        ]
+            WHERE session_date BETWEEN %s AND %s
+              AND finished_at IS NOT NULL
+              AND COALESCE(total_exp, 0) > 0
+            ORDER BY session_date
+        """, (history_start, session["session_date"]))
+        training_map = {r["session_date"]: int(r["total_exp"]) for r in cur.fetchall()}
+        exp_history = []
+        for i in range(30):
+            d = history_start + datetime.timedelta(days=i)
+            exp_history.append({
+                "date": d.strftime("%-m/%-d"),
+                "exp": training_map.get(d, 0),
+                "is_training": d in training_map,
+            })
 
         # 3. Weekly stats (last 7 days including today)
         week_start = session["session_date"] - datetime.timedelta(days=6)

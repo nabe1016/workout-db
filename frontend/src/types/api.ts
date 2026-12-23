@@ -201,7 +201,7 @@ export interface ExerciseGrowthItem {
 }
 
 export interface SessionAnalytics {
-  exp_history: { date: string; exp: number }[];
+  exp_history: { date: string; exp: number; is_training: boolean }[];
   volume: {
     cat_exp: CategoryExp;
     muscle_exp_list: { name: string; exp: number; pct: number; body_part: string }[];

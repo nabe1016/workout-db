@@ -6,7 +6,7 @@ import { apiFetch } from "@/lib/api";
 import type { CategoryExp, SessionAnalytics } from "@/types/api";
 import { Dumbbell, Zap, Scale, Brain, TrendingUp, TrendingDown, Minus, Calendar, ChevronRight } from "lucide-react";
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
+  BarChart, Bar, XAxis, YAxis, Tooltip, Cell,
 } from "recharts";
 
 interface AdviceItem {
@@ -56,53 +56,113 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
   );
 }
 
-// EXP history bar chart
-function ExpHistoryChart({ data, currentSessionDate }: { data: { date: string; exp: number }[]; currentSessionDate: string }) {
-  const shortDate = currentSessionDate ? (() => {
-    const d = new Date(currentSessionDate);
-    return `${d.getMonth() + 1}/${d.getDate()}`;
-  })() : "";
+// EXP history bar chart — full 30-day view, horizontally scrollable
+function ExpHistoryChart({
+  data,
+  currentSessionDate,
+}: {
+  data: { date: string; exp: number; is_training: boolean }[];
+  currentSessionDate: string;
+}) {
+  const shortDate = currentSessionDate
+    ? (() => {
+        const d = new Date(currentSessionDate);
+        return `${d.getMonth() + 1}/${d.getDate()}`;
+      })()
+    : "";
+
+  // Show only every 3rd label to avoid crowding
+  const tickFormatter = (_: string, index: number) =>
+    index % 3 === 0 ? data[index]?.date ?? "" : "";
+
+  const BAR_WIDTH = 20;
+  const chartWidth = Math.max(data.length * BAR_WIDTH + 60, 320);
 
   return (
-    <Card>
-      <div className="text-xs font-semibold mb-3" style={{ color: "var(--color-text-muted)" }}>EXP 履歴</div>
-      <ResponsiveContainer width="100%" height={120}>
-        <BarChart data={data} margin={{ top: 4, right: 4, left: -28, bottom: 0 }} barSize={18}>
-          <XAxis
-            dataKey="date"
-            tick={{ fontSize: 10, fill: "var(--color-text-muted)" }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis
-            tick={{ fontSize: 10, fill: "var(--color-text-muted)" }}
-            axisLine={false}
-            tickLine={false}
-            tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)}
-          />
-          <Tooltip
-            contentStyle={{
-              background: "var(--color-surface-high)",
-              border: "1px solid var(--color-border)",
-              borderRadius: "8px",
-              fontSize: 12,
-              color: "var(--color-text)",
-            }}
-            formatter={(v) => [Number(v).toLocaleString() + " EXP", ""]}
-            labelStyle={{ color: "var(--color-text-muted)" }}
-          />
-          <Bar dataKey="exp" radius={[4, 4, 0, 0]}>
-            {data.map((entry) => (
-              <Cell
-                key={entry.date}
-                fill={entry.date === shortDate ? "var(--color-primary)" : "var(--color-surface-high)"}
-                stroke={entry.date === shortDate ? "var(--color-primary)" : "var(--color-border)"}
-                strokeWidth={1}
-              />
-            ))}
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
+    <Card className="overflow-hidden">
+      <div className="text-xs font-semibold mb-1" style={{ color: "var(--color-text-muted)" }}>
+        EXP 履歴（過去30日）
+      </div>
+      <div className="text-[10px] mb-3" style={{ color: "var(--color-text-muted)" }}>
+        ← スライドして確認
+      </div>
+      {/* Scrollable container */}
+      <div className="overflow-x-auto -mx-4 px-4" style={{ WebkitOverflowScrolling: "touch" }}>
+        <div style={{ width: chartWidth }}>
+          <BarChart
+            width={chartWidth}
+            height={130}
+            data={data}
+            margin={{ top: 4, right: 8, left: -28, bottom: 0 }}
+            barSize={12}
+          >
+            <XAxis
+              dataKey="date"
+              tick={{ fontSize: 9, fill: "var(--color-text-muted)" }}
+              axisLine={false}
+              tickLine={false}
+              tickFormatter={tickFormatter}
+              interval={0}
+            />
+            <YAxis
+              tick={{ fontSize: 9, fill: "var(--color-text-muted)" }}
+              axisLine={false}
+              tickLine={false}
+              tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v))}
+              width={36}
+            />
+            <Tooltip
+              contentStyle={{
+                background: "var(--color-surface-high)",
+                border: "1px solid var(--color-border)",
+                borderRadius: "8px",
+                fontSize: 12,
+                color: "var(--color-text)",
+              }}
+              formatter={(v) =>
+                Number(v) === 0
+                  ? ["休養日", ""]
+                  : [Number(v).toLocaleString() + " EXP", ""]
+              }
+              labelStyle={{ color: "var(--color-text-muted)" }}
+            />
+            <Bar dataKey="exp" radius={[3, 3, 0, 0]}>
+              {data.map((entry) => {
+                const isCurrent = entry.date === shortDate;
+                const isTraining = entry.is_training;
+                return (
+                  <Cell
+                    key={entry.date}
+                    fill={
+                      isCurrent
+                        ? "var(--color-primary)"
+                        : isTraining
+                        ? "var(--color-accent)"
+                        : "var(--color-surface-high)"
+                    }
+                    opacity={isTraining || isCurrent ? 1 : 0.4}
+                  />
+                );
+              })}
+            </Bar>
+          </BarChart>
+        </div>
+      </div>
+      {/* Legend */}
+      <div className="flex gap-4 mt-2 justify-end">
+        <div className="flex items-center gap-1">
+          <div className="w-2.5 h-2.5 rounded-sm" style={{ background: "var(--color-primary)" }} />
+          <span className="text-[10px]" style={{ color: "var(--color-text-muted)" }}>今回</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <div className="w-2.5 h-2.5 rounded-sm" style={{ background: "var(--color-accent)" }} />
+          <span className="text-[10px]" style={{ color: "var(--color-text-muted)" }}>トレーニング日</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <div className="w-2.5 h-2.5 rounded-sm opacity-40" style={{ background: "var(--color-surface-high)" }} />
+          <span className="text-[10px]" style={{ color: "var(--color-text-muted)" }}>休養日</span>
+        </div>
+      </div>
     </Card>
   );
 }
