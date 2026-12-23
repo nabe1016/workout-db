@@ -1,10 +1,13 @@
 "use client";
 import { useState, useEffect } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
-import type { CategoryExp } from "@/types/api";
-import { Dumbbell, Zap, Scale, Brain } from "lucide-react";
+import type { CategoryExp, SessionAnalytics } from "@/types/api";
+import { Dumbbell, Zap, Scale, Brain, TrendingUp, TrendingDown, Minus, Calendar, ChevronRight } from "lucide-react";
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell,
+} from "recharts";
 
 interface AdviceItem {
   icon: string;
@@ -28,11 +31,315 @@ const CAT_ICONS: Record<string, typeof Dumbbell> = {
   睡眠: Brain,
 };
 
+const BODY_PART_COLOR: Record<string, string> = {
+  上肢: "var(--color-upper)",
+  下肢: "var(--color-lower)",
+  体幹: "var(--color-core)",
+};
+
+function SectionHeader({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="text-sm font-bold px-1" style={{ color: "var(--color-text)" }}>
+      {children}
+    </h2>
+  );
+}
+
+function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div
+      className={`rounded-[var(--radius-card)] p-4 ${className}`}
+      style={{ background: "var(--color-surface)", border: "1px solid var(--color-border)" }}
+    >
+      {children}
+    </div>
+  );
+}
+
+// EXP history bar chart
+function ExpHistoryChart({ data, currentSessionDate }: { data: { date: string; exp: number }[]; currentSessionDate: string }) {
+  const shortDate = currentSessionDate ? (() => {
+    const d = new Date(currentSessionDate);
+    return `${d.getMonth() + 1}/${d.getDate()}`;
+  })() : "";
+
+  return (
+    <Card>
+      <div className="text-xs font-semibold mb-3" style={{ color: "var(--color-text-muted)" }}>EXP 履歴</div>
+      <ResponsiveContainer width="100%" height={120}>
+        <BarChart data={data} margin={{ top: 4, right: 4, left: -28, bottom: 0 }} barSize={18}>
+          <XAxis
+            dataKey="date"
+            tick={{ fontSize: 10, fill: "var(--color-text-muted)" }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <YAxis
+            tick={{ fontSize: 10, fill: "var(--color-text-muted)" }}
+            axisLine={false}
+            tickLine={false}
+            tickFormatter={(v) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)}
+          />
+          <Tooltip
+            contentStyle={{
+              background: "var(--color-surface-high)",
+              border: "1px solid var(--color-border)",
+              borderRadius: "8px",
+              fontSize: 12,
+              color: "var(--color-text)",
+            }}
+            formatter={(v) => [Number(v).toLocaleString() + " EXP", ""]}
+            labelStyle={{ color: "var(--color-text-muted)" }}
+          />
+          <Bar dataKey="exp" radius={[4, 4, 0, 0]}>
+            {data.map((entry) => (
+              <Cell
+                key={entry.date}
+                fill={entry.date === shortDate ? "var(--color-primary)" : "var(--color-surface-high)"}
+                stroke={entry.date === shortDate ? "var(--color-primary)" : "var(--color-border)"}
+                strokeWidth={1}
+              />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </Card>
+  );
+}
+
+// Muscle group stimulation bars
+function MuscleStimulationCard({ muscleList }: { muscleList: { name: string; exp: number; pct: number; body_part: string }[] }) {
+  if (!muscleList.length) return null;
+  const max = muscleList[0].exp;
+  return (
+    <Card>
+      <div className="text-xs font-semibold mb-3" style={{ color: "var(--color-text-muted)" }}>筋肉部位別 刺激量</div>
+      <div className="flex flex-col gap-2.5">
+        {muscleList.map((m) => (
+          <div key={m.name}>
+            <div className="flex justify-between items-center mb-1">
+              <span className="text-xs font-medium" style={{ color: BODY_PART_COLOR[m.body_part] ?? "var(--color-text)" }}>
+                {m.name}
+              </span>
+              <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+                {m.exp.toLocaleString()} EXP
+              </span>
+            </div>
+            <div className="h-2 rounded-full overflow-hidden" style={{ background: "var(--color-surface-high)" }}>
+              <div
+                className="h-full rounded-full transition-all"
+                style={{
+                  width: `${max > 0 ? (m.exp / max) * 100 : 0}%`,
+                  background: BODY_PART_COLOR[m.body_part] ?? "var(--color-primary)",
+                }}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+// Exercise growth cards
+function ExerciseGrowthCard({ items }: { items: SessionAnalytics["exercise_growth"] }) {
+  if (!items.length) return null;
+  return (
+    <Card>
+      <div className="text-xs font-semibold mb-3" style={{ color: "var(--color-text-muted)" }}>種目別 実績</div>
+      <div className="flex flex-col divide-y" style={{ borderColor: "var(--color-border)" }}>
+        {items.map((ex, i) => {
+          const delta = ex.delta_weight;
+          const DeltaIcon = delta === null ? null : delta > 0 ? TrendingUp : delta < 0 ? TrendingDown : Minus;
+          const deltaColor = delta === null ? "var(--color-text-muted)" : delta > 0 ? "var(--color-accent)" : delta < 0 ? "var(--color-danger)" : "var(--color-text-muted)";
+          return (
+            <div key={i} className="py-3 first:pt-0 last:pb-0">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5 mb-0.5">
+                    <span
+                      className="text-[10px] px-1.5 py-0.5 rounded-full font-medium shrink-0"
+                      style={{
+                        background: `color-mix(in srgb, ${BODY_PART_COLOR[ex.body_part] ?? "var(--color-primary)"} 15%, transparent)`,
+                        color: BODY_PART_COLOR[ex.body_part] ?? "var(--color-primary)",
+                      }}
+                    >
+                      {ex.body_part}
+                    </span>
+                    <span className="text-sm font-semibold truncate">{ex.name}</span>
+                  </div>
+                  <div className="text-xs mt-1" style={{ color: "var(--color-text-muted)" }}>
+                    {ex.current_weight != null ? `${ex.current_weight}kg × ` : ""}{ex.current_reps}rep × {ex.done_sets}set
+                    {ex.prev_weight != null && (
+                      <span className="ml-1.5">
+                        <span style={{ color: "var(--color-text-muted)" }}>前回: {ex.prev_weight}kg</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {DeltaIcon && delta !== null && (
+                  <div className="flex items-center gap-0.5 shrink-0 mt-0.5" style={{ color: deltaColor }}>
+                    <DeltaIcon size={13} />
+                    <span className="text-xs font-bold">{Math.abs(delta)}%</span>
+                  </div>
+                )}
+              </div>
+              <div className="mt-1.5 flex items-center gap-1">
+                <span className="text-[10px] font-semibold" style={{ color: "var(--color-accent)" }}>
+                  {ex.exp_earned.toLocaleString()} EXP
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+// Weekly stats overview
+function WeeklyStatsCard({ weekly, volume }: { weekly: SessionAnalytics["weekly_stats"]; volume: SessionAnalytics["volume"] }) {
+  const catTotal = Object.values(weekly.cat_exp).reduce((a, b) => a + b, 0) || 1;
+  const cats: { key: keyof CategoryExp; label: string }[] = [
+    { key: "上肢", label: "上肢" },
+    { key: "下肢", label: "下肢" },
+    { key: "体幹", label: "体幹" },
+  ];
+  return (
+    <Card>
+      <div className="text-xs font-semibold mb-3" style={{ color: "var(--color-text-muted)" }}>今週のトレーニング（過去7日）</div>
+      <div className="flex gap-4 mb-3">
+        <div className="text-center">
+          <div className="text-2xl font-bold" style={{ color: "var(--color-accent)" }}>{weekly.sessions_count}</div>
+          <div className="text-[10px]" style={{ color: "var(--color-text-muted)" }}>回</div>
+        </div>
+        <div className="text-center">
+          <div className="text-2xl font-bold" style={{ color: "var(--color-text)" }}>{weekly.total_exp.toLocaleString()}</div>
+          <div className="text-[10px]" style={{ color: "var(--color-text-muted)" }}>EXP</div>
+        </div>
+        <div className="text-center">
+          <div className="text-sm font-bold pt-1" style={{ color: "var(--color-text)" }}>{volume.purpose}</div>
+          <div className="text-[10px]" style={{ color: "var(--color-text-muted)" }}>目的</div>
+        </div>
+      </div>
+      {/* Stacked category bar */}
+      <div className="h-3 rounded-full overflow-hidden flex gap-0.5">
+        {cats.map(({ key, label }) => {
+          const pct = (weekly.cat_exp[key] / catTotal) * 100;
+          if (pct < 1) return null;
+          return (
+            <div
+              key={label}
+              style={{ width: `${pct}%`, background: BODY_PART_COLOR[key] }}
+              title={`${label}: ${weekly.cat_exp[key].toLocaleString()} EXP`}
+            />
+          );
+        })}
+      </div>
+      <div className="flex gap-3 mt-2">
+        {cats.map(({ key, label }) => (
+          <div key={label} className="flex items-center gap-1">
+            <div className="w-2 h-2 rounded-full" style={{ background: BODY_PART_COLOR[key] }} />
+            <span className="text-[10px]" style={{ color: "var(--color-text-muted)" }}>{label} {weekly.cat_exp[key].toLocaleString()}</span>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+// Next training recommendation
+function NextTrainingCard({ analytics }: { analytics: SessionAnalytics }) {
+  const { next_training_label, rest_hours, recommended_muscles, recommended_exercises } = analytics;
+  return (
+    <Card>
+      <div className="text-xs font-semibold mb-3" style={{ color: "var(--color-text-muted)" }}>次回トレーニング</div>
+      {/* Date recommendation */}
+      <div
+        className="rounded-xl p-3 mb-3 flex items-center gap-3"
+        style={{
+          background: `color-mix(in srgb, var(--color-primary) 10%, var(--color-surface-high))`,
+          border: `1px solid color-mix(in srgb, var(--color-primary) 30%, var(--color-border))`,
+        }}
+      >
+        <Calendar size={20} style={{ color: "var(--color-primary)" }} />
+        <div>
+          <div className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+            おすすめ（約{rest_hours}時間後）
+          </div>
+          <div className="font-bold text-sm" style={{ color: "var(--color-text)" }}>
+            {next_training_label}
+          </div>
+        </div>
+      </div>
+
+      {/* Recommended muscles */}
+      {recommended_muscles.length > 0 && (
+        <div className="mb-3">
+          <div className="text-[11px] font-semibold mb-1.5" style={{ color: "var(--color-text-muted)" }}>
+            次回入れたい部位
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            {recommended_muscles.map((m) => (
+              <span
+                key={m}
+                className="px-2.5 py-1 rounded-full text-xs font-medium"
+                style={{
+                  background: `color-mix(in srgb, ${BODY_PART_COLOR[m] ?? "var(--color-primary)"} 15%, transparent)`,
+                  color: BODY_PART_COLOR[m] ?? "var(--color-primary)",
+                }}
+              >
+                {m}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Recommended exercises */}
+      {recommended_exercises.length > 0 && (
+        <div>
+          <div className="text-[11px] font-semibold mb-1.5" style={{ color: "var(--color-text-muted)" }}>
+            おすすめ種目
+          </div>
+          <div className="flex flex-col gap-1.5">
+            {recommended_exercises.map((ex, i) => (
+              <div
+                key={i}
+                className="flex items-center gap-2 px-2 py-1.5 rounded-lg"
+                style={{ background: "var(--color-surface-high)" }}
+              >
+                <span
+                  className="text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0"
+                  style={{
+                    background: `color-mix(in srgb, ${BODY_PART_COLOR[ex.muscle_group] ?? "var(--color-primary)"} 15%, transparent)`,
+                    color: BODY_PART_COLOR[ex.muscle_group] ?? "var(--color-primary)",
+                  }}
+                >
+                  {ex.muscle_group}
+                </span>
+                <span className="text-xs font-medium flex-1">{ex.name}</span>
+                {ex.primary_muscle && (
+                  <span className="text-[10px] shrink-0" style={{ color: "var(--color-text-muted)" }}>
+                    {ex.primary_muscle}
+                  </span>
+                )}
+                <ChevronRight size={12} style={{ color: "var(--color-text-muted)" }} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default function SessionFinishPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const qc = useQueryClient();
   const [result, setResult] = useState<FinishResult | null>(null);
+  const [showAllAdvice, setShowAllAdvice] = useState(false);
 
   const mutation = useMutation<FinishResult, Error, void>({
     mutationFn: () =>
@@ -48,7 +355,13 @@ export default function SessionFinishPage() {
     },
   });
 
-  // Auto-call finish on mount
+  const { data: analytics } = useQuery<SessionAnalytics>({
+    queryKey: ["session-analytics", id],
+    queryFn: () => apiFetch<SessionAnalytics>(`/sessions/${id}/analytics`),
+    enabled: !!result,
+    staleTime: 30_000,
+  });
+
   useEffect(() => {
     if (!result && !mutation.isPending && !mutation.isError) {
       mutation.mutate();
@@ -84,9 +397,10 @@ export default function SessionFinishPage() {
   }
 
   const { total_exp, category_exp, advice } = result;
+  const visibleAdvice = showAllAdvice ? advice : advice.slice(0, 2);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 pb-6">
       {/* EXP サマリー */}
       <div
         className="rounded-[var(--radius-card)] p-6 text-center"
@@ -117,9 +431,40 @@ export default function SessionFinishPage() {
         </div>
       </div>
 
+      {/* Analytics sections — shown after analytics loads */}
+      {analytics && (
+        <>
+          <SectionHeader>成長レポート</SectionHeader>
+
+          {/* EXP history chart */}
+          {analytics.exp_history.length > 1 && (
+            <ExpHistoryChart
+              data={analytics.exp_history}
+              currentSessionDate={result.session.session_date}
+            />
+          )}
+
+          {/* Muscle stimulation */}
+          {analytics.volume.muscle_exp_list.length > 0 && (
+            <MuscleStimulationCard muscleList={analytics.volume.muscle_exp_list} />
+          )}
+
+          {/* Exercise growth */}
+          {analytics.exercise_growth.length > 0 && (
+            <ExerciseGrowthCard items={analytics.exercise_growth} />
+          )}
+
+          {/* Weekly stats */}
+          <WeeklyStatsCard weekly={analytics.weekly_stats} volume={analytics.volume} />
+
+          <SectionHeader>次回トレーニング</SectionHeader>
+          <NextTrainingCard analytics={analytics} />
+        </>
+      )}
+
       {/* アドバイス */}
-      <h2 className="text-sm font-semibold px-1">アドバイス</h2>
-      {advice.map((item, i) => {
+      <SectionHeader>アドバイス</SectionHeader>
+      {visibleAdvice.map((item, i) => {
         const Icon = CAT_ICONS[item.cat] ?? Dumbbell;
         return (
           <div
@@ -140,6 +485,15 @@ export default function SessionFinishPage() {
           </div>
         );
       })}
+      {advice.length > 2 && (
+        <button
+          onClick={() => setShowAllAdvice((p) => !p)}
+          className="text-xs py-1 text-center w-full"
+          style={{ color: "var(--color-primary)" }}
+        >
+          {showAllAdvice ? "アドバイスを閉じる" : `残り ${advice.length - 2} 件を表示`}
+        </button>
+      )}
 
       {/* ナビゲーション */}
       <div className="flex gap-3 mt-2">

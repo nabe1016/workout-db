@@ -434,6 +434,16 @@ def finish_session(session_id: int):
     })
 
 
+# ── GET /api/v1/sessions/:id/analytics ───────────────────────────────────────
+
+@bp.route("/sessions/<int:session_id>/analytics")
+def get_session_analytics(session_id: int):
+    data = db.get_session_analytics(session_id)
+    if not data:
+        return _err("not_found", "session not found", 404)
+    return jsonify(_serialize(data))
+
+
 # ── GET /api/v1/sessions/:id/advice ──────────────────────────────────────────
 
 @bp.route("/sessions/<int:session_id>/advice")

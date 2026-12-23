@@ -186,6 +186,41 @@ export interface ScheduleResponse {
   schedule: ScheduleDay[];
 }
 
+// /api/v1/sessions/:id/analytics
+export interface ExerciseGrowthItem {
+  name: string;
+  body_part: string;
+  primary_muscle: string;
+  current_weight: number | null;
+  current_reps: number | null;
+  done_sets: number;
+  exp_earned: number;
+  prev_weight: number | null;
+  prev_reps: number | null;
+  delta_weight: number | null;
+}
+
+export interface SessionAnalytics {
+  exp_history: { date: string; exp: number }[];
+  volume: {
+    cat_exp: CategoryExp;
+    muscle_exp_list: { name: string; exp: number; pct: number; body_part: string }[];
+    purpose: string;
+  };
+  exercise_growth: ExerciseGrowthItem[];
+  weekly_stats: {
+    sessions_count: number;
+    total_exp: number;
+    cat_exp: CategoryExp;
+  };
+  recommended_muscles: string[];
+  recommended_exercises: { muscle_group: string; name: string; primary_muscle: string }[];
+  next_training_date: string;
+  next_training_day_name: string;
+  next_training_label: string;
+  rest_hours: number;
+}
+
 // /api/v1/body-metrics
 export interface BodyMetricsResponse {
   latest: { logged_date: string; weight_kg: number } | null;
