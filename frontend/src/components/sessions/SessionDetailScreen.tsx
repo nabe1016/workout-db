@@ -1,12 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import type { SessionDetailResponse, SessionExercise, ToggleSetResult } from "@/types/api";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorRetry } from "@/components/ui/ErrorRetry";
-import { Trash2, Check } from "lucide-react";
+import { Trash2 } from "lucide-react";
 
 /** ウェイト選択肢: 1kg刻み 0〜200kg */
 const WEIGHT_OPTIONS = Array.from({ length: 201 }, (_, i) => i);
@@ -17,46 +17,33 @@ const REPS_OPTIONS = Array.from({ length: 30 }, (_, i) => i + 1);
 function ExerciseWeightRepsEditor({
   ex,
   onSave,
-  isPending,
 }: {
   ex: SessionExercise;
   onSave: (seId: number, weight: number | null, reps: number) => void;
-  isPending: boolean;
 }) {
   const [weight, setWeight] = useState<string>(
     ex.weight_setting != null ? String(Math.round(ex.weight_setting)) : ""
   );
   const [reps, setReps] = useState<string>(String(ex.reps ?? 8));
-
+  const isFirst = useRef(true);
   const hasWeight = ex.weight_setting != null;
 
+  useEffect(() => {
+    if (isFirst.current) { isFirst.current = false; return; }
+    const timer = setTimeout(() => {
+      onSave(ex.id, hasWeight ? parseInt(weight) : null, parseInt(reps));
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [weight, reps]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <div className="mb-3 flex flex-col gap-2">
-      <div className="flex gap-3 items-end flex-wrap">
-        {hasWeight && (
-          <div className="flex flex-col gap-0.5">
-            <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>ウェイト</span>
-            <select
-              value={weight}
-              onChange={(e) => setWeight(e.target.value)}
-              className="rounded-lg px-2 py-1.5 text-sm font-medium min-h-[40px]"
-              style={{
-                background: "var(--color-surface-high)",
-                color: "var(--color-text)",
-                border: "1px solid var(--color-border)",
-              }}
-            >
-              {WEIGHT_OPTIONS.map((w) => (
-                <option key={w} value={w}>{w} kg</option>
-              ))}
-            </select>
-          </div>
-        )}
+    <div className="mb-3 flex gap-3 items-end flex-wrap">
+      {hasWeight && (
         <div className="flex flex-col gap-0.5">
-          <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Rep数</span>
+          <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>ウェイト</span>
           <select
-            value={reps}
-            onChange={(e) => setReps(e.target.value)}
+            value={weight}
+            onChange={(e) => setWeight(e.target.value)}
             className="rounded-lg px-2 py-1.5 text-sm font-medium min-h-[40px]"
             style={{
               background: "var(--color-surface-high)",
@@ -64,21 +51,28 @@ function ExerciseWeightRepsEditor({
               border: "1px solid var(--color-border)",
             }}
           >
-            {REPS_OPTIONS.map((r) => (
-              <option key={r} value={r}>{r} reps</option>
+            {WEIGHT_OPTIONS.map((w) => (
+              <option key={w} value={w}>{w} kg</option>
             ))}
           </select>
         </div>
-        <button
-          onClick={() =>
-            onSave(ex.id, hasWeight ? parseInt(weight) : null, parseInt(reps))
-          }
-          disabled={isPending}
-          className="flex items-center gap-1 px-4 py-1.5 rounded-lg text-xs font-semibold min-h-[40px]"
-          style={{ background: "var(--color-primary)", color: "#fff", opacity: isPending ? 0.7 : 1 }}
+      )}
+      <div className="flex flex-col gap-0.5">
+        <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Rep数</span>
+        <select
+          value={reps}
+          onChange={(e) => setReps(e.target.value)}
+          className="rounded-lg px-2 py-1.5 text-sm font-medium min-h-[40px]"
+          style={{
+            background: "var(--color-surface-high)",
+            color: "var(--color-text)",
+            border: "1px solid var(--color-border)",
+          }}
         >
-          <Check size={12} /> 更新
-        </button>
+          {REPS_OPTIONS.map((r) => (
+            <option key={r} value={r}>{r} reps</option>
+          ))}
+        </select>
       </div>
     </div>
   );
@@ -390,21 +384,26 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
                     <button
                       onClick={() => completeToggle.mutate(ex.id)}
                       disabled={completeToggle.isPending}
-                      className="text-xs px-2 py-1 rounded min-h-[32px] font-semibold"
+                      className="flex items-center justify-center rounded min-h-[36px] min-w-[36px] text-lg"
                       style={{
-                        color: ex.completed ? "#000" : "var(--color-accent)",
                         background: ex.completed ? "var(--color-accent)" : "var(--color-surface-high)",
+                        opacity: completeToggle.isPending ? 0.6 : 1,
                       }}
+                      aria-label="完了"
                     >
-                      完了
+                      ✅
                     </button>
                     <button
                       onClick={() => skipToggle.mutate(ex.id)}
                       disabled={skipToggle.isPending}
-                      className="text-xs px-2 py-1 rounded min-h-[32px]"
-                      style={{ color: "var(--color-text-muted)", background: "var(--color-surface-high)" }}
+                      className="flex items-center justify-center rounded min-h-[36px] min-w-[36px] text-lg"
+                      style={{
+                        background: "var(--color-surface-high)",
+                        opacity: skipToggle.isPending ? 0.6 : 1,
+                      }}
+                      aria-label="スキップ"
                     >
-                      スキップ
+                      ⏭️
                     </button>
                   </>
                 )}
@@ -419,7 +418,6 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
               <ExerciseWeightRepsEditor
                 ex={ex}
                 onSave={(seId, weight, reps) => quickEdit.mutate({ seId, weight, reps })}
-                isPending={quickEdit.isPending}
               />
             ) : (
               <div className="mb-3 text-xs" style={{ color: "var(--color-text-muted)" }}>
