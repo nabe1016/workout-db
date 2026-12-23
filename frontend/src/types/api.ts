@@ -80,6 +80,7 @@ export interface SessionExercise {
   exp_earned: number;
   load_mode: "high" | "low";
   bar_weight: number | null;
+  completed?: boolean;
   skipped?: boolean;
   unilateral_type?: string | null;
   prev_weight?: number | null;
