@@ -571,20 +571,32 @@ export default function SessionFinishPage() {
         <div className="text-sm mb-4" style={{ color: "var(--color-text-muted)" }}>
           EXP 獲得
         </div>
-        <div className="flex justify-center gap-4 text-sm">
-          <div>
-            <span style={{ color: "var(--color-upper)" }}>上肢</span>
-            <span className="ml-1 font-bold">{category_exp.上肢.toLocaleString()}</span>
-          </div>
-          <div>
-            <span style={{ color: "var(--color-lower)" }}>下肢</span>
-            <span className="ml-1 font-bold">{category_exp.下肢.toLocaleString()}</span>
-          </div>
-          <div>
-            <span style={{ color: "var(--color-core)" }}>体幹</span>
-            <span className="ml-1 font-bold">{category_exp.体幹.toLocaleString()}</span>
-          </div>
-        </div>
+        {(() => {
+          const catSum = category_exp.上肢 + category_exp.下肢 + category_exp.体幹;
+          const other = total_exp - catSum;
+          return (
+            <div className="flex justify-center gap-4 text-sm flex-wrap">
+              <div>
+                <span style={{ color: "var(--color-upper)" }}>上肢</span>
+                <span className="ml-1 font-bold">{category_exp.上肢.toLocaleString()}</span>
+              </div>
+              <div>
+                <span style={{ color: "var(--color-lower)" }}>下肢</span>
+                <span className="ml-1 font-bold">{category_exp.下肢.toLocaleString()}</span>
+              </div>
+              <div>
+                <span style={{ color: "var(--color-core)" }}>体幹</span>
+                <span className="ml-1 font-bold">{category_exp.体幹.toLocaleString()}</span>
+              </div>
+              {other > 0 && (
+                <div>
+                  <span style={{ color: "var(--color-text-muted)" }}>その他</span>
+                  <span className="ml-1 font-bold" style={{ color: "var(--color-text-muted)" }}>{other.toLocaleString()}</span>
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Analytics sections — shown after analytics loads */}

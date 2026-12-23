@@ -44,6 +44,53 @@ print("ensure_schema() complete")
 appdb.seed_volleyball_program()
 print("Seeded Volleyball Performance v1.0 my-sets")
 
+# Fix exercises with missing body_part (causes category_exp vs total_exp discrepancy)
+# Upper body patterns
+cur.execute("""
+    UPDATE exercises
+    SET body_part = '上肢'
+    WHERE body_part IS NULL
+      AND (
+        name ILIKE '%トライセプス%' OR name ILIKE '%二頭%' OR name ILIKE '%三頭%'
+        OR name ILIKE '%カール%' OR name ILIKE '%サイドレイズ%'
+        OR name ILIKE '%フライ%' OR name ILIKE '%プレス%'
+        OR name ILIKE '%プルダウン%' OR name ILIKE '%ロウ%'
+        OR name ILIKE '%チェスト%' OR name ILIKE '%ショルダー%'
+        OR name ILIKE '%アーム%' OR name ILIKE '%エクステンション%'
+        OR name ILIKE '%バイセップ%' OR name ILIKE '%トライセップ%'
+        OR name ILIKE '%ケーブルサイド%' OR name ILIKE '%ケーブルトライ%'
+        OR name ILIKE '%ハンマー%' OR name ILIKE '%リバース%'
+      )
+""")
+upper_fixed = cur.rowcount
+# Lower body patterns
+cur.execute("""
+    UPDATE exercises
+    SET body_part = '下肢'
+    WHERE body_part IS NULL
+      AND (
+        name ILIKE '%スクワット%' OR name ILIKE '%レッグ%'
+        OR name ILIKE '%カーフ%' OR name ILIKE '%デッドリフト%'
+        OR name ILIKE '%ランジ%' OR name ILIKE '%ヒップ%'
+        OR name ILIKE '%グルート%' OR name ILIKE '%ハムスト%'
+        OR name ILIKE '%大腿%'
+      )
+""")
+lower_fixed = cur.rowcount
+# Core patterns
+cur.execute("""
+    UPDATE exercises
+    SET body_part = '体幹'
+    WHERE body_part IS NULL
+      AND (
+        name ILIKE '%クランチ%' OR name ILIKE '%プランク%'
+        OR name ILIKE '%腹筋%' OR name ILIKE '%コア%'
+        OR name ILIKE '%ロールアウト%' OR name ILIKE '%ツイスト%'
+      )
+""")
+core_fixed = cur.rowcount
+print(f"Fixed body_part: 上肢={upper_fixed}, 下肢={lower_fixed}, 体幹={core_fixed}")
+
 cur.close()
 conn.close()
 print("Migration complete.")

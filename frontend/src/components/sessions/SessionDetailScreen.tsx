@@ -336,6 +336,12 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
           <span style={{ color: "var(--color-upper)" }}>上肢 {category_exp.上肢.toLocaleString()}</span>
           <span style={{ color: "var(--color-lower)" }}>下肢 {category_exp.下肢.toLocaleString()}</span>
           <span style={{ color: "var(--color-core)" }}>体幹 {category_exp.体幹.toLocaleString()}</span>
+          {(() => {
+            const other = totalExp - category_exp.上肢 - category_exp.下肢 - category_exp.体幹;
+            return other > 0 ? (
+              <span style={{ color: "var(--color-text-muted)" }}>その他 {other.toLocaleString()}</span>
+            ) : null;
+          })()}
         </div>
       </div>
 
