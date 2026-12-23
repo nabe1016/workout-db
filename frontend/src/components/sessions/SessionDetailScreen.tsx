@@ -251,6 +251,17 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
     },
   });
 
+  const skipToggle = useMutation({
+    mutationFn: (seId: number) =>
+      apiFetch(`/session-exercises/${seId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ action: "skip" }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["session", sessionId] });
+    },
+  });
+
   const quickEdit = useMutation({
     mutationFn: ({ seId, weight, reps }: { seId: number; weight: number | null; reps: number }) => {
       const body = weight != null ? { weight_to_orm: weight, reps } : { reps };
@@ -315,64 +326,105 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
         </div>
       </div>
 
-      {exercises
-        .filter((ex) => !ex.skipped)
-        .map((ex) => {
-          const setNums = buildSetNums(ex);
+      {exercises.map((ex) => {
+        if (ex.skipped) {
           return (
             <div
               key={ex.id}
-              className="p-4 rounded-[var(--radius-card)]"
-              style={{ background: "var(--color-surface)", border: "1px solid var(--color-border)" }}
+              className="px-4 py-3 rounded-[var(--radius-card)] flex items-center justify-between"
+              style={{
+                background: "var(--color-surface)",
+                border: "1px solid var(--color-border)",
+                opacity: 0.5,
+              }}
             >
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <span className="font-medium">{ex.exercise_name}</span>
-                  <span className="ml-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
-                    {ex.body_part}
-                    {ex.unilateral_type && " ・片側"}
-                  </span>
-                </div>
+              <div>
+                <span className="text-sm font-medium" style={{ color: "var(--color-text-muted)" }}>
+                  {ex.exercise_name}
+                </span>
+                <span className="ml-2 text-xs" style={{ color: "var(--color-text-muted)" }}>スキップ済み</span>
+              </div>
+              {!session.finished_at && (
+                <button
+                  onClick={() => skipToggle.mutate(ex.id)}
+                  disabled={skipToggle.isPending}
+                  className="text-xs px-3 py-1.5 rounded-lg min-h-[36px]"
+                  style={{ background: "var(--color-surface-high)", color: "var(--color-text-muted)" }}
+                >
+                  元に戻す
+                </button>
+              )}
+            </div>
+          );
+        }
+
+        const setNums = buildSetNums(ex);
+        return (
+          <div
+            key={ex.id}
+            className="p-4 rounded-[var(--radius-card)]"
+            style={{ background: "var(--color-surface)", border: "1px solid var(--color-border)" }}
+          >
+            <div className="flex items-start justify-between mb-2">
+              <div className="flex-1 min-w-0">
+                <span className="font-medium">{ex.exercise_name}</span>
+                <span className="ml-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
+                  {ex.body_part}
+                  {ex.unilateral_type && " ・片側"}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {!session.finished_at && (
+                  <button
+                    onClick={() => skipToggle.mutate(ex.id)}
+                    disabled={skipToggle.isPending}
+                    className="text-xs px-2 py-1 rounded min-h-[32px]"
+                    style={{ color: "var(--color-text-muted)", background: "var(--color-surface-high)" }}
+                  >
+                    スキップ
+                  </button>
+                )}
                 <span className="text-sm font-bold" style={{ color: "var(--color-primary-text)" }}>
                   {(ex.exp_earned ?? 0).toLocaleString()} EXP
                 </span>
               </div>
-
-              {/* ウェイト・Rep数 */}
-              {!session.finished_at ? (
-                <ExerciseWeightRepsEditor
-                  ex={ex}
-                  onSave={(seId, weight, reps) => quickEdit.mutate({ seId, weight, reps })}
-                  isPending={quickEdit.isPending}
-                />
-              ) : (
-                <div className="mb-3 text-xs" style={{ color: "var(--color-text-muted)" }}>
-                  {ex.weight_setting ?? "—"} kg × {ex.reps} reps
-                  {ex.load_mode === "low" && " (低負荷)"}
-                  {ex.bar_weight ? ` / バー ${ex.bar_weight}kg` : ""}
-                </div>
-              )}
-
-              <div className="flex flex-wrap gap-2">
-                {setNums.map((n) => (
-                  <SetButton
-                    key={n}
-                    ex={ex}
-                    setNum={n}
-                    onToggle={(seId, setNum) => toggle.mutate({ seId, setNum })}
-                  />
-                ))}
-              </div>
-
-              {ex.prev_weight != null && (
-                <div className="mt-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
-                  前回: {ex.prev_weight}kg × {ex.prev_reps}reps × {ex.prev_sets}セット
-                  {ex.prev_mode === "low" ? " (低負荷)" : ""}
-                </div>
-              )}
             </div>
-          );
-        })}
+
+            {/* ウェイト・Rep数 */}
+            {!session.finished_at ? (
+              <ExerciseWeightRepsEditor
+                ex={ex}
+                onSave={(seId, weight, reps) => quickEdit.mutate({ seId, weight, reps })}
+                isPending={quickEdit.isPending}
+              />
+            ) : (
+              <div className="mb-3 text-xs" style={{ color: "var(--color-text-muted)" }}>
+                {ex.weight_setting ?? "—"} kg × {ex.reps} reps
+                {ex.load_mode === "low" && " (低負荷)"}
+                {ex.bar_weight ? ` / バー ${ex.bar_weight}kg` : ""}
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              {setNums.map((n) => (
+                <SetButton
+                  key={n}
+                  ex={ex}
+                  setNum={n}
+                  onToggle={(seId, setNum) => toggle.mutate({ seId, setNum })}
+                />
+              ))}
+            </div>
+
+            {ex.prev_weight != null && (
+              <div className="mt-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
+                前回: {ex.prev_weight}kg × {ex.prev_reps}reps × {ex.prev_sets}セット
+                {ex.prev_mode === "low" ? " (低負荷)" : ""}
+              </div>
+            )}
+          </div>
+        );
+      })}
 
       {/* Finish session button — hidden once finished */}
       {!data.session.finished_at && (
