@@ -166,6 +166,28 @@ def get_exercise(exercise_id: int):
     return jsonify(_serialize(data))
 
 
+# ── PATCH /api/v1/exercises/:id ──────────────────────────────────────────────
+
+@bp.route("/exercises/<int:exercise_id>", methods=["PATCH"])
+def patch_exercise(exercise_id: int):
+    ex = db.get_exercise(exercise_id)
+    if ex is None:
+        return _err("not_found", "exercise not found", 404)
+    data = request.get_json(force=True) or {}
+    body_part = data.get("body_part")
+    primary_muscle = data.get("primary_muscle")
+    if body_part is not None and body_part not in ("上肢", "下肢", "体幹", ""):
+        return _err("invalid_value", "body_part must be 上肢/下肢/体幹 or empty")
+    db.update_exercise_meta(
+        exercise_id,
+        body_part=body_part if body_part != "" else None,
+        needs_bench=ex.get("needs_bench", False),
+        primary_muscle=primary_muscle if primary_muscle is not None else ex.get("primary_muscle"),
+    )
+    updated = db.get_exercise(exercise_id)
+    return jsonify({"exercise": _serialize(dict(updated))})
+
+
 # ── GET /api/v1/exercises/:id/progress ───────────────────────────────────────
 
 @bp.route("/exercises/<int:exercise_id>/progress")
