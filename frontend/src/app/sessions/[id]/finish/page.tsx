@@ -6,7 +6,8 @@ import { apiFetch } from "@/lib/api";
 import type { CategoryExp, SessionAnalytics } from "@/types/api";
 import { Dumbbell, Zap, Scale, Brain, TrendingUp, TrendingDown, Minus, Calendar, ChevronRight } from "lucide-react";
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, Cell, ReferenceLine, CartesianGrid, Customized,
+  BarChart, Bar, XAxis, YAxis, Tooltip, Cell, ReferenceLine, CartesianGrid,
+  useXAxisScale, useOffset,
 } from "recharts";
 
 interface AdviceItem {
@@ -56,32 +57,29 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
   );
 }
 
-// Rest duration annotation layer rendered via Recharts Customized
+// Rest duration annotation layer — uses Recharts v3 hooks directly
 function RestAnnotationLayer({
-  xAxisMap,
-  offset,
   restAnnotations,
 }: {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  xAxisMap?: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  offset?: any;
   restAnnotations: { dateA: string; dateB: string; restHours: number }[];
 }) {
-  if (!xAxisMap || !offset) return null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const xAxis = Object.values(xAxisMap)[0] as any;
-  if (!xAxis?.scale?.bandwidth) return null;
+  const xScale = useXAxisScale();
+  const offset = useOffset();
 
-  const bw: number = xAxis.scale.bandwidth();
+  if (!xScale || !offset) return null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const scaleFn = xScale as any;
+  if (typeof scaleFn.bandwidth !== "function") return null;
+
+  const bw: number = scaleFn.bandwidth();
   const halfBar = 5; // half of barSize=10
   const annotY: number = offset.top + 14;
 
   return (
     <g>
       {restAnnotations.map((ann) => {
-        const xA: number | undefined = xAxis.scale(ann.dateA);
-        const xB: number | undefined = xAxis.scale(ann.dateB);
+        const xA: number | undefined = scaleFn(ann.dateA);
+        const xB: number | undefined = scaleFn(ann.dateB);
         if (xA === undefined || xB === undefined) return null;
 
         const lineX1 = xA + bw / 2 + halfBar + 2;
@@ -274,15 +272,7 @@ function ExpHistoryChart({
               })}
             </Bar>
             {/* Rest duration annotations between consecutive training sessions */}
-            <Customized
-              component={(props: Record<string, unknown>) => (
-                <RestAnnotationLayer
-                  xAxisMap={props.xAxisMap}
-                  offset={props.offset}
-                  restAnnotations={restAnnotations}
-                />
-              )}
-            />
+            <RestAnnotationLayer restAnnotations={restAnnotations} />
           </BarChart>
         </div>
       </div>
