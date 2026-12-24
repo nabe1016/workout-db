@@ -7,7 +7,6 @@ import type { CategoryExp, SessionAnalytics } from "@/types/api";
 import { Dumbbell, Zap, Scale, Brain, TrendingUp, TrendingDown, Minus, Calendar, ChevronRight } from "lucide-react";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, Cell, ReferenceLine, CartesianGrid,
-  useXAxisScale, useOffset,
 } from "recharts";
 
 interface AdviceItem {
@@ -57,81 +56,66 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
   );
 }
 
-// Rest duration annotation layer — uses Recharts v3 hooks directly
-function RestAnnotationLayer({
-  restAnnotations,
-}: {
-  restAnnotations: { dateA: string; dateB: string; restHours: number }[];
-}) {
-  const xScale = useXAxisScale();
-  const offset = useOffset();
+// Compute rest annotation SVG positions from known chart constants
+function computeAnnotationSVG(
+  ann: { dateA: string; dateB: string; restHours: number },
+  data: { date: string }[],
+  chartWidth: number,
+  chartHeight: number,
+): React.ReactNode {
+  const MARGIN_LEFT = -24;
+  const MARGIN_TOP = 26;
+  const MARGIN_RIGHT = 8;
+  const Y_AXIS_W = 32;
+  const BAR_HALF = 5; // barSize=10 → half=5
 
-  if (!xScale || !offset) return null;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const scaleFn = xScale as any;
-  if (typeof scaleFn.bandwidth !== "function") return null;
+  const plotLeft = MARGIN_LEFT + Y_AXIS_W; // = 8
+  const plotWidth = chartWidth - MARGIN_LEFT - MARGIN_RIGHT - Y_AXIS_W; // = chartWidth - 16
+  const N = data.length;
+  const bw = plotWidth / N; // band width
 
-  const bw: number = scaleFn.bandwidth();
-  const halfBar = 5; // half of barSize=10
-  const annotY: number = offset.top + 14;
+  const idxA = data.findIndex((d) => d.date === ann.dateA);
+  const idxB = data.findIndex((d) => d.date === ann.dateB);
+  if (idxA < 0 || idxB < 0) return null;
+
+  // Center of each bar in SVG x-coordinates
+  const cxA = plotLeft + (idxA + 0.5) * bw;
+  const cxB = plotLeft + (idxB + 0.5) * bw;
+
+  const x1 = cxA + BAR_HALF + 2;
+  const x2 = cxB - BAR_HALF - 2;
+  const mid = (x1 + x2) / 2;
+  const y = MARGIN_TOP + 12;
+
+  const restDays = ann.restHours / 24;
+  const label = restDays >= 3 ? `${restDays}日` : `${ann.restHours}h`;
+  const pillW = Math.max(label.length * 6.5 + 10, 26);
+  const gapPx = x2 - x1;
+  const key = `${ann.dateA}-${ann.dateB}`;
+
+  if (gapPx < pillW + 6) {
+    return (
+      <g key={key}>
+        <rect x={mid - pillW / 2} y={y - 8} width={pillW} height={15} rx={4}
+          fill="var(--color-surface)" stroke="var(--color-border)" strokeWidth={0.8} />
+        <text x={mid} y={y + 3} textAnchor="middle" fontSize={8}
+          fill="var(--color-text-muted)" fontFamily="sans-serif">{label}</text>
+      </g>
+    );
+  }
 
   return (
-    <g>
-      {restAnnotations.map((ann) => {
-        const xA: number | undefined = scaleFn(ann.dateA);
-        const xB: number | undefined = scaleFn(ann.dateB);
-        if (xA === undefined || xB === undefined) return null;
-
-        const lineX1 = xA + bw / 2 + halfBar + 2;
-        const lineX2 = xB + bw / 2 - halfBar - 2;
-        const lineMid = (lineX1 + lineX2) / 2;
-        const gapPx = lineX2 - lineX1;
-
-        const restDays = ann.restHours / 24;
-        const label = restDays >= 3 ? `${restDays}日` : `${ann.restHours}h`;
-        const pillW = Math.max(label.length * 6 + 10, 24);
-
-        if (gapPx < pillW + 6) {
-          // Gap too narrow — just show pill, no arrows
-          return (
-            <g key={`${ann.dateA}-${ann.dateB}`}>
-              <rect
-                x={lineMid - pillW / 2} y={annotY - 8}
-                width={pillW} height={15} rx={4}
-                fill="var(--color-surface)" stroke="var(--color-border)" strokeWidth={0.8}
-              />
-              <text x={lineMid} y={annotY + 3} textAnchor="middle" fontSize={8}
-                fill="var(--color-text-muted)" fontFamily="sans-serif">{label}</text>
-            </g>
-          );
-        }
-
-        return (
-          <g key={`${ann.dateA}-${ann.dateB}`}>
-            {/* Horizontal line */}
-            <line x1={lineX1} x2={lineX2} y1={annotY} y2={annotY}
-              stroke="var(--color-text-muted)" strokeWidth={0.8} strokeOpacity={0.5} />
-            {/* Left arrowhead */}
-            <polyline
-              points={`${lineX1 + 5},${annotY - 3} ${lineX1},${annotY} ${lineX1 + 5},${annotY + 3}`}
-              fill="none" stroke="var(--color-text-muted)" strokeWidth={0.8} strokeOpacity={0.5}
-            />
-            {/* Right arrowhead */}
-            <polyline
-              points={`${lineX2 - 5},${annotY - 3} ${lineX2},${annotY} ${lineX2 - 5},${annotY + 3}`}
-              fill="none" stroke="var(--color-text-muted)" strokeWidth={0.8} strokeOpacity={0.5}
-            />
-            {/* Label pill (over the line) */}
-            <rect
-              x={lineMid - pillW / 2} y={annotY - 8}
-              width={pillW} height={15} rx={4}
-              fill="var(--color-surface)" stroke="var(--color-border)" strokeWidth={0.8}
-            />
-            <text x={lineMid} y={annotY + 3} textAnchor="middle" fontSize={8}
-              fill="var(--color-text-muted)" fontFamily="sans-serif">{label}</text>
-          </g>
-        );
-      })}
+    <g key={key}>
+      <line x1={x1} x2={x2} y1={y} y2={y}
+        stroke="var(--color-text-muted)" strokeWidth={0.8} strokeOpacity={0.5} />
+      <polyline points={`${x1 + 5},${y - 3} ${x1},${y} ${x1 + 5},${y + 3}`}
+        fill="none" stroke="var(--color-text-muted)" strokeWidth={0.8} strokeOpacity={0.5} />
+      <polyline points={`${x2 - 5},${y - 3} ${x2},${y} ${x2 - 5},${y + 3}`}
+        fill="none" stroke="var(--color-text-muted)" strokeWidth={0.8} strokeOpacity={0.5} />
+      <rect x={mid - pillW / 2} y={y - 8} width={pillW} height={15} rx={4}
+        fill="var(--color-surface)" stroke="var(--color-border)" strokeWidth={0.8} />
+      <text x={mid} y={y + 3} textAnchor="middle" fontSize={8}
+        fill="var(--color-text-muted)" fontFamily="sans-serif">{label}</text>
     </g>
   );
 }
@@ -195,7 +179,7 @@ function ExpHistoryChart({
         className="overflow-x-auto -mx-4 px-4"
         style={{ WebkitOverflowScrolling: "touch" }}
       >
-        <div style={{ width: chartWidth }}>
+        <div style={{ width: chartWidth, position: "relative" }}>
           <BarChart
             width={chartWidth}
             height={155}
@@ -271,9 +255,17 @@ function ExpHistoryChart({
                 );
               })}
             </Bar>
-            {/* Rest duration annotations between consecutive training sessions */}
-            <RestAnnotationLayer restAnnotations={restAnnotations} />
           </BarChart>
+          {/* Rest duration annotations — absolute SVG overlay using computed positions */}
+          <svg
+            width={chartWidth}
+            height={155}
+            style={{ position: "absolute", top: 0, left: 0, pointerEvents: "none" }}
+          >
+            {restAnnotations.map((ann) =>
+              computeAnnotationSVG(ann, data, chartWidth, 155)
+            )}
+          </svg>
         </div>
       </div>
       {/* Legend */}
