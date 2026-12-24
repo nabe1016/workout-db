@@ -6,7 +6,7 @@ import { apiFetch } from "@/lib/api";
 import type { CategoryExp, SessionAnalytics } from "@/types/api";
 import { Dumbbell, Zap, Scale, Brain, TrendingUp, TrendingDown, Minus, Calendar, ChevronRight } from "lucide-react";
 import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, Cell, ReferenceLine, CartesianGrid,
+  BarChart, Bar, XAxis, YAxis, Tooltip, Cell, ReferenceLine, CartesianGrid, Customized,
 } from "recharts";
 
 interface AdviceItem {
@@ -56,6 +56,88 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
   );
 }
 
+// Rest duration annotation layer rendered via Recharts Customized
+function RestAnnotationLayer({
+  xAxisMap,
+  offset,
+  restAnnotations,
+}: {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  xAxisMap?: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  offset?: any;
+  restAnnotations: { dateA: string; dateB: string; restHours: number }[];
+}) {
+  if (!xAxisMap || !offset) return null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const xAxis = Object.values(xAxisMap)[0] as any;
+  if (!xAxis?.scale?.bandwidth) return null;
+
+  const bw: number = xAxis.scale.bandwidth();
+  const halfBar = 5; // half of barSize=10
+  const annotY: number = offset.top + 14;
+
+  return (
+    <g>
+      {restAnnotations.map((ann) => {
+        const xA: number | undefined = xAxis.scale(ann.dateA);
+        const xB: number | undefined = xAxis.scale(ann.dateB);
+        if (xA === undefined || xB === undefined) return null;
+
+        const lineX1 = xA + bw / 2 + halfBar + 2;
+        const lineX2 = xB + bw / 2 - halfBar - 2;
+        const lineMid = (lineX1 + lineX2) / 2;
+        const gapPx = lineX2 - lineX1;
+
+        const restDays = ann.restHours / 24;
+        const label = restDays >= 3 ? `${restDays}日` : `${ann.restHours}h`;
+        const pillW = Math.max(label.length * 6 + 10, 24);
+
+        if (gapPx < pillW + 6) {
+          // Gap too narrow — just show pill, no arrows
+          return (
+            <g key={`${ann.dateA}-${ann.dateB}`}>
+              <rect
+                x={lineMid - pillW / 2} y={annotY - 8}
+                width={pillW} height={15} rx={4}
+                fill="var(--color-surface)" stroke="var(--color-border)" strokeWidth={0.8}
+              />
+              <text x={lineMid} y={annotY + 3} textAnchor="middle" fontSize={8}
+                fill="var(--color-text-muted)" fontFamily="sans-serif">{label}</text>
+            </g>
+          );
+        }
+
+        return (
+          <g key={`${ann.dateA}-${ann.dateB}`}>
+            {/* Horizontal line */}
+            <line x1={lineX1} x2={lineX2} y1={annotY} y2={annotY}
+              stroke="var(--color-text-muted)" strokeWidth={0.8} strokeOpacity={0.5} />
+            {/* Left arrowhead */}
+            <polyline
+              points={`${lineX1 + 5},${annotY - 3} ${lineX1},${annotY} ${lineX1 + 5},${annotY + 3}`}
+              fill="none" stroke="var(--color-text-muted)" strokeWidth={0.8} strokeOpacity={0.5}
+            />
+            {/* Right arrowhead */}
+            <polyline
+              points={`${lineX2 - 5},${annotY - 3} ${lineX2},${annotY} ${lineX2 - 5},${annotY + 3}`}
+              fill="none" stroke="var(--color-text-muted)" strokeWidth={0.8} strokeOpacity={0.5}
+            />
+            {/* Label pill (over the line) */}
+            <rect
+              x={lineMid - pillW / 2} y={annotY - 8}
+              width={pillW} height={15} rx={4}
+              fill="var(--color-surface)" stroke="var(--color-border)" strokeWidth={0.8}
+            />
+            <text x={lineMid} y={annotY + 3} textAnchor="middle" fontSize={8}
+              fill="var(--color-text-muted)" fontFamily="sans-serif">{label}</text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 // EXP history bar chart — full 30-day view, horizontally scrollable
 function ExpHistoryChart({
   data,
@@ -70,6 +152,23 @@ function ExpHistoryChart({
         return `${d.getMonth() + 1}/${d.getDate()}`;
       })()
     : "";
+
+  // Consecutive training session pairs → rest duration annotations
+  const restAnnotations = (() => {
+    const trainingIdx = data.reduce<number[]>((acc, d, i) => {
+      if (d.is_training) acc.push(i);
+      return acc;
+    }, []);
+    const result: { dateA: string; dateB: string; restHours: number }[] = [];
+    for (let k = 0; k < trainingIdx.length - 1; k++) {
+      const idxA = trainingIdx[k];
+      const idxB = trainingIdx[k + 1];
+      const restDays = idxB - idxA - 1;
+      if (restDays < 1) continue; // back-to-back, no rest
+      result.push({ dateA: data[idxA].date, dateB: data[idxB].date, restHours: restDays * 24 });
+    }
+    return result;
+  })();
 
   // Show only every 3rd label to avoid crowding
   const tickFormatter = (_: string, index: number) =>
@@ -101,9 +200,9 @@ function ExpHistoryChart({
         <div style={{ width: chartWidth }}>
           <BarChart
             width={chartWidth}
-            height={140}
+            height={155}
             data={data}
-            margin={{ top: 4, right: 8, left: -24, bottom: 0 }}
+            margin={{ top: 26, right: 8, left: -24, bottom: 0 }}
             barSize={10}
             barGap={4}
           >
@@ -174,6 +273,16 @@ function ExpHistoryChart({
                 );
               })}
             </Bar>
+            {/* Rest duration annotations between consecutive training sessions */}
+            <Customized
+              component={(props: Record<string, unknown>) => (
+                <RestAnnotationLayer
+                  xAxisMap={props.xAxisMap}
+                  offset={props.offset}
+                  restAnnotations={restAnnotations}
+                />
+              )}
+            />
           </BarChart>
         </div>
       </div>
