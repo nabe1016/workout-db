@@ -8,6 +8,7 @@ import React from "react";
 interface Props {
   history: ExpHistoryItem[];
   restSinceHours: number | null;
+  nextTrainingLabel: string | null;
 }
 
 // Same position-computation logic as the finish page chart
@@ -75,7 +76,7 @@ function computeAnnotationSVG(
   );
 }
 
-export function ExpTrendCard({ history, restSinceHours }: Props) {
+export function ExpTrendCard({ history, restSinceHours, nextTrainingLabel }: Props) {
   if (!history || history.length === 0) {
     return (
       <div
@@ -144,7 +145,7 @@ export function ExpTrendCard({ history, restSinceHours }: Props) {
       className="rounded-[var(--radius-card)] p-4"
       style={{ background: "var(--color-surface)", border: "1px solid var(--color-border)" }}
     >
-      <div className="flex items-baseline justify-between mb-1">
+      <div className="flex items-baseline justify-between mb-0.5">
         <h3 className="text-sm font-semibold">EXP 推移（過去30日）</h3>
         {restLabel && (
           <span
@@ -159,6 +160,13 @@ export function ExpTrendCard({ history, restSinceHours }: Props) {
           </span>
         )}
       </div>
+      {nextTrainingLabel && restSinceHours !== 0 && (
+        <div className="flex justify-end mb-1">
+          <span className="text-[10px]" style={{ color: "var(--color-text-muted)" }}>
+            次回TR推奨: {nextTrainingLabel}
+          </span>
+        </div>
+      )}
       <div className="text-[10px] mb-2" style={{ color: "var(--color-text-muted)" }}>
         左右にスライドして確認 · 縦線 = 週の区切り
       </div>

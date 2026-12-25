@@ -49,6 +49,8 @@ export interface HomeResponse {
   exp_trend: ExpTrendItem[];
   exp_history_30d: ExpHistoryItem[];
   rest_since_hours: number | null;
+  recommended_interval_hours: number | null;
+  next_training_label: string | null;
   weight_trend: WeightTrendItem[];
 }
 

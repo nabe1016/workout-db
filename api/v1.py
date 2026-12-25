@@ -64,7 +64,7 @@ def get_home():
     today_session = db.get_today_session()
     latest_weight = db.get_latest_weight()
     exp_trend = db.get_exp_trend(8)
-    exp_history_30d, rest_since_hours = db.get_exp_history_30d()
+    exp_history_30d, rest_since_hours, recommended_interval_hours, next_training_label = db.get_exp_history_30d()
     weight_trend = db.get_weight_trend(14)
     # Determine today.status
     if today_session:
@@ -98,6 +98,8 @@ def get_home():
         "exp_trend": _serialize(list(exp_trend)),
         "exp_history_30d": exp_history_30d,
         "rest_since_hours": rest_since_hours,
+        "recommended_interval_hours": recommended_interval_hours,
+        "next_training_label": next_training_label,
         "weight_trend": _serialize(list(weight_trend)),
     })
 

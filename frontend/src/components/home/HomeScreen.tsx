@@ -38,6 +38,7 @@ export function HomeScreen() {
       <ExpTrendCard
         history={data.exp_history_30d}
         restSinceHours={data.rest_since_hours}
+        nextTrainingLabel={data.next_training_label}
       />
       <RecentSessionsCard sessions={data.stats.recent_sessions ?? []} />
       <BodyWeightCard latest={data.latest_weight} trend={data.weight_trend} />

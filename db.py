@@ -1846,10 +1846,16 @@ def get_exp_trend(limit: int = 8) -> list:
         return list(reversed(rows))
 
 
+_DAYS_JA = ["月", "火", "水", "木", "金", "土", "日"]
+
+
 def get_exp_history_30d() -> tuple:
     """30-day daily EXP for home screen chart, ending today.
-    Returns (history_list, rest_since_hours).
+    Returns (history_list, rest_since_hours, recommended_interval_hours,
+             next_training_label).
     rest_since_hours uses calendar-day difference × 24 (0:00 basis).
+    recommended_interval_hours: 24/48/72 based on last session EXP.
+    next_training_label: human-readable recommended next training date.
     """
     from datetime import timedelta
     today = _today()
@@ -1863,12 +1869,18 @@ def get_exp_history_30d() -> tuple:
             WHERE session_date >= %s AND session_date <= %s
               AND finished_at IS NOT NULL
               AND COALESCE(total_exp, 0) > 0
+            ORDER BY session_date
         """, (start_date, today))
+        rows = cur.fetchall()
         training_map: dict = {}
-        for r in cur.fetchall():
+        last_exp = 0
+        last_session_date = None
+        for r in rows:
             d = r["session_date"]
             key = f"{d.month}/{d.day}"
             training_map[key] = int(r["exp"])
+            last_exp = int(r["exp"])
+            last_session_date = d
 
     history = []
     for i in range(30):
@@ -1890,7 +1902,31 @@ def get_exp_history_30d() -> tuple:
             rest_since_hours = days_ago * 24
             break
 
-    return history, rest_since_hours
+    # Recommended interval based on last session intensity
+    if last_exp < 3000:
+        recommended_interval_hours = 24
+    elif last_exp <= 6000:
+        recommended_interval_hours = 48
+    else:
+        recommended_interval_hours = 72
+
+    # Next training label
+    next_training_label = None
+    if last_session_date is not None and rest_since_hours is not None and rest_since_hours > 0:
+        recommended_days = recommended_interval_hours // 24
+        next_date = last_session_date + timedelta(days=recommended_days)
+        dow = _DAYS_JA[next_date.weekday()]
+        delta = (next_date - today).days
+        if delta <= 0:
+            next_training_label = f"今日がおすすめ（目安 {recommended_interval_hours}h 超過）"
+        elif delta == 1:
+            next_training_label = f"明日 ({next_date.month}/{next_date.day} {dow}) ※目安 {recommended_interval_hours}h"
+        elif delta == 2:
+            next_training_label = f"あさって ({next_date.month}/{next_date.day} {dow}) ※目安 {recommended_interval_hours}h"
+        else:
+            next_training_label = f"{next_date.month}/{next_date.day} ({dow}) ※目安 {recommended_interval_hours}h"
+
+    return history, rest_since_hours, recommended_interval_hours, next_training_label
 
 
 def get_weight_trend(limit: int = 14) -> list:
