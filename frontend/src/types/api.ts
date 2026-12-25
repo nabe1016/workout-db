@@ -30,6 +30,13 @@ export interface ExpTrendItem {
   total_exp: number;
 }
 
+export interface ExpHistoryItem {
+  date: string;        // "M/D" format
+  exp: number;
+  is_training: boolean;
+  is_today: boolean;
+}
+
 export interface WeightTrendItem {
   logged_date: string;
   weight_kg: number;
@@ -40,6 +47,8 @@ export interface HomeResponse {
   today: TodayInfo;
   latest_weight: { logged_date: string; weight_kg: number } | null;
   exp_trend: ExpTrendItem[];
+  exp_history_30d: ExpHistoryItem[];
+  rest_since_hours: number | null;
   weight_trend: WeightTrendItem[];
 }
 

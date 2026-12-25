@@ -37,9 +37,8 @@ export function HomeScreen() {
       <TodayHeroCard today={data.today} stats={data.stats} />
       <BodyWeightCard latest={data.latest_weight} trend={data.weight_trend} />
       <ExpTrendCard
-        trend={data.exp_trend}
-        todayDate={data.today.date}
-        todayStatus={data.today.status}
+        history={data.exp_history_30d}
+        restSinceHours={data.rest_since_hours}
       />
       <RecentSessionsCard sessions={data.stats.recent_sessions ?? []} />
       <CoachTipCard />

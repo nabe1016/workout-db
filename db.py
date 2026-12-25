@@ -1846,6 +1846,53 @@ def get_exp_trend(limit: int = 8) -> list:
         return list(reversed(rows))
 
 
+def get_exp_history_30d() -> tuple:
+    """30-day daily EXP for home screen chart, ending today.
+    Returns (history_list, rest_since_hours).
+    rest_since_hours uses calendar-day difference × 24 (0:00 basis).
+    """
+    from datetime import timedelta
+    today = _today()
+    start_date = today - timedelta(days=29)
+
+    with _conn() as conn:
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT session_date, COALESCE(total_exp, 0) AS exp
+            FROM workout_sessions
+            WHERE session_date >= %s AND session_date <= %s
+              AND finished_at IS NOT NULL
+              AND COALESCE(total_exp, 0) > 0
+        """, (start_date, today))
+        training_map: dict = {}
+        for r in cur.fetchall():
+            d = r["session_date"]
+            key = f"{d.month}/{d.day}"
+            training_map[key] = int(r["exp"])
+
+    history = []
+    for i in range(30):
+        d = start_date + timedelta(days=i)
+        date_key = f"{d.month}/{d.day}"
+        exp = training_map.get(date_key, 0)
+        history.append({
+            "date": date_key,
+            "exp": exp,
+            "is_training": exp > 0,
+            "is_today": d == today,
+        })
+
+    # rest_since_hours: (calendar days since last training) × 24, using 0:00 basis
+    rest_since_hours = None
+    for i in range(len(history) - 1, -1, -1):
+        if history[i]["is_training"]:
+            days_ago = 29 - i  # 29 = last index (today)
+            rest_since_hours = days_ago * 24
+            break
+
+    return history, rest_since_hours
+
+
 def get_weight_trend(limit: int = 14) -> list:
     with _conn() as conn:
         cur = conn.cursor()
