@@ -227,14 +227,8 @@ export function ExpTrendCard({ history, restSinceHours }: Props) {
             <Bar dataKey="exp" radius={[3, 3, 0, 0]}>
               {history.map((entry) => {
                 if (entry.is_today && !entry.is_training) {
-                  // Today, no training yet — dashed outline bar placeholder
-                  return (
-                    <Cell
-                      key={entry.date}
-                      fill="var(--color-primary)"
-                      opacity={0.2}
-                    />
-                  );
+                  // Drawn by overlay SVG instead (hatch pattern)
+                  return <Cell key={entry.date} fill="transparent" opacity={0} />;
                 }
                 if (entry.is_today && entry.is_training) {
                   return <Cell key={entry.date} fill="var(--color-primary)" opacity={1} />;
@@ -250,12 +244,49 @@ export function ExpTrendCard({ history, restSinceHours }: Props) {
             </Bar>
           </BarChart>
 
-          {/* Rest annotation overlay SVG */}
+          {/* Annotation + today hatch overlay SVG */}
           <svg
             width={chartWidth}
             height={chartHeight}
             style={{ position: "absolute", top: 0, left: 0, pointerEvents: "none" }}
           >
+            <defs>
+              <pattern id="today-hatch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)">
+                <line x1="0" y1="0" x2="0" y2="5" stroke="rgba(128,128,128,0.45)" strokeWidth="1.5" />
+              </pattern>
+            </defs>
+
+            {/* Today placeholder bar (hatched) — shown only when no training today */}
+            {(() => {
+              const todayEntry = history[history.length - 1];
+              if (!todayEntry?.is_today || todayEntry.is_training) return null;
+
+              const MARGIN_LEFT = -24;
+              const MARGIN_RIGHT = 8;
+              const Y_AXIS_W = 32;
+              const MARGIN_TOP = 26;
+              const BAR_HALF = 5;
+              const plotLeft = MARGIN_LEFT + Y_AXIS_W;
+              const plotWidth = chartWidth - MARGIN_LEFT - MARGIN_RIGHT - Y_AXIS_W;
+              const bw = plotWidth / history.length;
+              const idx = history.length - 1;
+              const barLeft = plotLeft + (idx + 0.5) * bw - BAR_HALF;
+              const barTop = MARGIN_TOP;
+              const barH = chartHeight - MARGIN_TOP - 22; // 22 ≈ XAxis height
+
+              return (
+                <rect
+                  x={barLeft} y={barTop}
+                  width={BAR_HALF * 2} height={barH}
+                  rx={2} ry={2}
+                  fill="url(#today-hatch)"
+                  stroke="rgba(128,128,128,0.5)" strokeWidth={0.8}
+                  strokeDasharray="3 2"
+                />
+              );
+            })()}
+
+            {/* Rest annotations */}
             {annotations.map((ann) => computeAnnotationSVG(ann, history, chartWidth))}
           </svg>
         </div>

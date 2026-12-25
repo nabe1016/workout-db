@@ -35,12 +35,12 @@ export function HomeScreen() {
   return (
     <div className="flex flex-col gap-4">
       <TodayHeroCard today={data.today} stats={data.stats} />
-      <BodyWeightCard latest={data.latest_weight} trend={data.weight_trend} />
       <ExpTrendCard
         history={data.exp_history_30d}
         restSinceHours={data.rest_since_hours}
       />
       <RecentSessionsCard sessions={data.stats.recent_sessions ?? []} />
+      <BodyWeightCard latest={data.latest_weight} trend={data.weight_trend} />
       <CoachTipCard />
     </div>
   );
