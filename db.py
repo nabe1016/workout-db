@@ -2732,3 +2732,214 @@ def seed_volleyball_program() -> int:
                 """, (ms_id, tuple(plan_ex_ids)))
 
     return created
+
+
+
+# ── Session Analytics ─────────────────────────────────────────────────────────
+
+def get_session_analytics(session_id: int) -> dict:
+    """Return analytics data for a finished session's results page."""
+    import datetime
+    DOW_JA = ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"]
+    MONTH_DOW = ["月", "火", "水", "木", "金", "土", "日"]
+
+    with _conn() as conn:
+        cur = conn.cursor()
+
+        # 1. This session + exercises
+        cur.execute("SELECT * FROM workout_sessions WHERE id = %s", (session_id,))
+        session = cur.fetchone()
+        if session is None:
+            return {}
+        session = dict(session)
+
+        cur.execute("""
+            SELECT se.*, ex.name AS exercise_name, ex.body_part, ex.primary_muscle
+            FROM session_exercises se
+            JOIN exercises ex ON ex.id = se.exercise_id
+            WHERE se.session_id = %s
+            ORDER BY se.sort_order
+        """, (session_id,))
+        exercises = [dict(r) for r in cur.fetchall()]
+
+        # 2. EXP history — daily data for last 30 days (0 on rest days)
+        history_start = session["session_date"] - datetime.timedelta(days=29)
+        cur.execute("""
+            SELECT session_date, COALESCE(total_exp, 0) AS total_exp
+            FROM workout_sessions
+            WHERE session_date BETWEEN %s AND %s
+              AND finished_at IS NOT NULL
+              AND COALESCE(total_exp, 0) > 0
+            ORDER BY session_date
+        """, (history_start, session["session_date"]))
+        training_map = {r["session_date"]: int(r["total_exp"]) for r in cur.fetchall()}
+        exp_history = []
+        for i in range(30):
+            d = history_start + datetime.timedelta(days=i)
+            exp_history.append({
+                "date": d.strftime("%-m/%-d"),
+                "exp": training_map.get(d, 0),
+                "is_training": d in training_map,
+            })
+
+        # 3. Weekly stats (last 7 days including today)
+        week_start = session["session_date"] - datetime.timedelta(days=6)
+        cur.execute("""
+            SELECT ws.id, ws.total_exp, ws.session_date
+            FROM workout_sessions ws
+            WHERE ws.session_date BETWEEN %s AND %s
+              AND ws.finished_at IS NOT NULL
+              AND COALESCE(ws.total_exp, 0) > 0
+        """, (week_start, session["session_date"]))
+        week_sessions = cur.fetchall()
+        week_total_exp = sum(int(r["total_exp"] or 0) for r in week_sessions)
+        week_sessions_count = len(week_sessions)
+
+        # Weekly category EXP
+        week_session_ids = [r["id"] for r in week_sessions]
+        weekly_cat_exp = {"上肢": 0, "下肢": 0, "体幹": 0}
+        if week_session_ids:
+            cur.execute("""
+                SELECT se.session_id, ex.body_part, COALESCE(se.exp_earned, 0) AS exp
+                FROM session_exercises se
+                JOIN exercises ex ON ex.id = se.exercise_id
+                WHERE se.session_id = ANY(%s) AND ex.body_part IN ('上肢','下肢','体幹')
+            """, (week_session_ids,))
+            for r in cur.fetchall():
+                bp = r["body_part"]
+                weekly_cat_exp[bp] = weekly_cat_exp.get(bp, 0) + int(r["exp"] or 0)
+
+        # 4. Volume metrics for this session
+        bw_row = get_latest_weight()
+        body_weight = float(bw_row["weight_kg"]) if bw_row else 65.0
+        volume = build_volume_metrics(session, exercises, body_weight)
+
+        # 5. Exercise growth (compare to previous session for same exercise)
+        cur.execute("""
+            SELECT DISTINCT ON (prev.exercise_id)
+                   prev.exercise_id,
+                   prev.weight_setting, prev.reps,
+                   (COALESCE(prev.set1_completed::int,0) + COALESCE(prev.set2_completed::int,0) +
+                    COALESCE(prev.set3_completed::int,0) + COALESCE(prev.set4_completed::int,0) +
+                    COALESCE(prev.set5_completed::int,0) + COALESCE(prev.set6_completed::int,0) +
+                    COALESCE(prev.set7_completed::int,0) + COALESCE(prev.set8_completed::int,0) +
+                    COALESCE(prev.set9_completed::int,0) + COALESCE(prev.set10_completed::int,0)
+                   ) AS prev_sets_done,
+                   ws.session_date AS prev_date
+            FROM session_exercises prev
+            JOIN workout_sessions ws ON ws.id = prev.session_id
+            WHERE prev.exercise_id IN (
+                SELECT exercise_id FROM session_exercises WHERE session_id = %s
+            )
+            AND prev.session_id != %s
+            AND ws.finished_at IS NOT NULL
+            AND (prev.skipped IS NULL OR prev.skipped = FALSE)
+            ORDER BY prev.exercise_id, ws.session_date DESC
+        """, (session_id, session_id))
+        prev_map = {r["exercise_id"]: dict(r) for r in cur.fetchall()}
+
+        exercise_growth = []
+        for ex in exercises:
+            if ex.get("skipped"):
+                continue
+            done_sets = sum(1 for i in range(1, 11) if ex.get(f"set{i}_completed"))
+            cur_weight = float(ex["weight_setting"]) if ex.get("weight_setting") else None
+            cur_reps = int(ex["reps"]) if ex.get("reps") else None
+            prev = prev_map.get(ex["exercise_id"])
+            prev_weight = float(prev["weight_setting"]) if prev and prev.get("weight_setting") else None
+            prev_reps = int(prev["reps"]) if prev and prev.get("reps") else None
+            prev_sets = int(prev["prev_sets_done"]) if prev and prev.get("prev_sets_done") else None
+            delta_weight = None
+            delta_reps = None
+            if cur_weight is not None and prev_weight and prev_weight > 0:
+                delta_weight = round((cur_weight - prev_weight) / prev_weight * 100, 1)
+            if cur_reps is not None and prev_reps is not None:
+                delta_reps = cur_reps - prev_reps
+            # sets: negative delta = "セーブ", positive/zero = show as normal
+            delta_sets = (done_sets - prev_sets) if prev_sets is not None else None
+            exercise_growth.append({
+                "name": ex["exercise_name"],
+                "body_part": ex.get("body_part") or "",
+                "primary_muscle": ex.get("primary_muscle") or "",
+                "current_weight": cur_weight,
+                "current_reps": cur_reps,
+                "done_sets": done_sets,
+                "exp_earned": int(ex.get("exp_earned") or 0),
+                "prev_weight": prev_weight,
+                "prev_reps": prev_reps,
+                "prev_sets": prev_sets,
+                "delta_weight": delta_weight,
+                "delta_reps": delta_reps,
+                "delta_sets": delta_sets,
+            })
+
+        # 6. Recommended muscles: categories with LOW weekly EXP relative to this session
+        this_cat_exp = {"上肢": 0, "下肢": 0, "体幹": 0}
+        for ex in exercises:
+            bp = ex.get("body_part") or ""
+            if bp in this_cat_exp:
+                this_cat_exp[bp] += int(ex.get("exp_earned") or 0)
+        total_this = sum(this_cat_exp.values()) or 1
+        total_weekly = sum(weekly_cat_exp.values()) or 1
+
+        recommended_muscles = []
+        for cat in ["上肢", "下肢", "体幹"]:
+            week_pct = weekly_cat_exp.get(cat, 0) / total_weekly * 100
+            this_pct = this_cat_exp.get(cat, 0) / total_this * 100
+            # Recommend if this category is under 25% of weekly volume
+            if week_pct < 25 and this_pct < 15:
+                recommended_muscles.append(cat)
+
+        # 7. Recommended exercises for under-trained muscles
+        recommended_exercises = []
+        for muscle_cat in recommended_muscles[:2]:
+            cur.execute("""
+                SELECT DISTINCT ex.name, ex.primary_muscle, ex.body_part,
+                       MAX(ws.session_date) AS last_done
+                FROM exercises ex
+                JOIN session_exercises se ON se.exercise_id = ex.id
+                JOIN workout_sessions ws ON ws.id = se.session_id
+                WHERE ex.body_part = %s
+                  AND ws.finished_at IS NOT NULL
+                GROUP BY ex.name, ex.primary_muscle, ex.body_part
+                ORDER BY last_done DESC
+                LIMIT 3
+            """, (muscle_cat,))
+            for r in cur.fetchall():
+                recommended_exercises.append({
+                    "muscle_group": muscle_cat,
+                    "name": r["name"],
+                    "primary_muscle": r["primary_muscle"] or "",
+                })
+
+        # 8. Next training date
+        total_exp_today = int(session.get("total_exp") or 0)
+        if total_exp_today >= 10000:
+            rest_days = 3
+        elif total_exp_today >= 6000:
+            rest_days = 2
+        else:
+            rest_days = 1
+        session_date = session["session_date"]
+        if isinstance(session_date, str):
+            session_date = datetime.date.fromisoformat(session_date)
+        next_date = session_date + datetime.timedelta(days=rest_days)
+        next_day_name = DOW_JA[next_date.weekday()]
+        next_label = f"{next_date.month}月{next_date.day}日（{MONTH_DOW[next_date.weekday()]}）"
+
+        return {
+            "exp_history": exp_history,
+            "volume": volume,
+            "exercise_growth": exercise_growth,
+            "weekly_stats": {
+                "sessions_count": week_sessions_count,
+                "total_exp": week_total_exp,
+                "cat_exp": weekly_cat_exp,
+            },
+            "recommended_muscles": recommended_muscles,
+            "recommended_exercises": recommended_exercises,
+            "next_training_date": next_date.isoformat(),
+            "next_training_day_name": next_day_name,
+            "next_training_label": next_label,
+            "rest_hours": rest_days * 24,
+        }
