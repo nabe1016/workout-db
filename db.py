@@ -2823,6 +2823,8 @@ def seed_volleyball_program() -> int:
     return created
 
 
+
+
 # ── Session Analytics ─────────────────────────────────────────────────────────
 
 def get_session_analytics(session_id: int) -> dict:
@@ -2921,6 +2923,7 @@ def get_session_analytics(session_id: int) -> dict:
             )
             AND prev.session_id != %s
             AND ws.finished_at IS NOT NULL
+            AND (prev.skipped IS NULL OR prev.skipped = FALSE)
             ORDER BY prev.exercise_id, ws.session_date DESC
         """, (session_id, session_id))
         prev_map = {r["exercise_id"]: dict(r) for r in cur.fetchall()}
