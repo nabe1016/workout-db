@@ -25,10 +25,15 @@ function buildSetNums(ex: SessionExercise): number[] {
     }
     return nums;
   }
-  // 通常種目：完了済みの最大セット番号まで + 1（最大3）
-  const done = [1, 2, 3].filter((n) => getSetCompleted(ex, n));
-  const max = done.length < 3 ? done.length + 1 : 3;
-  return Array.from({ length: max }, (_, i) => i + 1);
+  // 通常種目：完了済みの次のセットまで表示（最大6）
+  // 例: 3セット全完了 → [1,2,3,4] になり4セット目が押せる
+  const MAX_SETS = 6;
+  const nums: number[] = [];
+  for (let n = 1; n <= MAX_SETS; n++) {
+    nums.push(n);
+    if (!getSetCompleted(ex, n)) break;
+  }
+  return nums;
 }
 
 function SetButton({
