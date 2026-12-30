@@ -1,10 +1,10 @@
 "use client";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
-import type { SessionDetailResponse, SessionExercise, ToggleSetResult } from "@/types/api";
+import type { SessionDetailResponse, SessionExercise, ToggleSetResult, CategoryExp } from "@/types/api";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorRetry } from "@/components/ui/ErrorRetry";
 import { Trash2 } from "lucide-react";
@@ -136,6 +136,185 @@ function SetButton({
     >
       {label}
     </button>
+  );
+}
+
+function CardioCard({
+  ex,
+  sessionId,
+  finished,
+  onToggle,
+  onSave,
+}: {
+  ex: SessionExercise;
+  sessionId: number;
+  finished: boolean;
+  onToggle: (seId: number, setNum: number) => void;
+  onSave: (seId: number, params: Record<string, number | null>) => void;
+}) {
+  const isBike = ex.cardio_subtype === "bike";
+  const isDone = !!ex.set1_completed;
+
+  const [duration, setDuration] = useState(String(ex.cardio_duration_min ?? ""));
+  const [speed, setSpeed] = useState(String(ex.weight_setting != null ? ex.weight_setting : ""));
+  const [incline, setIncline] = useState(String(ex.cardio_incline ?? ""));
+  const [rpm, setRpm] = useState(String(ex.cardio_rpm ?? ""));
+
+  const previewExp = useMemo(() => {
+    const d = Number(duration) || 0;
+    const p = Number(speed) || 0;
+    if (!d || !p) return 0;
+    if (isBike) {
+      const r = Number(rpm) || 0;
+      if (!r) return 0;
+      return Math.round(p * r * d * 0.1);
+    }
+    const inc = Number(incline) || 0;
+    return Math.round(p * d * (1 + inc * 0.05) * 10);
+  }, [duration, speed, incline, rpm, isBike]);
+
+  function saveParams() {
+    const params: Record<string, number | null> = {
+      cardio_duration_min: Number(duration) || null,
+    };
+    if (isBike) {
+      params.cardio_resistance = Number(speed) || null;
+      params.cardio_rpm = Number(rpm) || null;
+    } else {
+      params.cardio_speed = Number(speed) || null;
+      params.cardio_incline = Number(incline) || null;
+    }
+    onSave(ex.id, params);
+  }
+
+  const inputClass = "rounded-lg px-2 py-1.5 text-sm font-medium min-h-[40px] w-full text-center";
+  const inputStyle = {
+    background: "var(--color-surface-high)",
+    color: "var(--color-text)",
+    border: "1px solid var(--color-border)",
+  };
+
+  return (
+    <div
+      className="p-4 rounded-[var(--radius-card)]"
+      style={{
+        background: isDone
+          ? "color-mix(in srgb, var(--color-accent) 10%, var(--color-surface))"
+          : "var(--color-surface)",
+        border: isDone
+          ? "1px solid color-mix(in srgb, var(--color-accent) 50%, var(--color-border))"
+          : "1px solid var(--color-border)",
+      }}
+    >
+      <div className="flex items-start justify-between mb-3">
+        <div>
+          <span className="font-medium">{ex.exercise_name}</span>
+          <span className="ml-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
+            {ex.body_part}
+          </span>
+        </div>
+        <span className="text-sm font-bold" style={{ color: "var(--color-primary-text)" }}>
+          {(ex.exp_earned ?? previewExp).toLocaleString()} EXP
+        </span>
+      </div>
+
+      {finished ? (
+        <div className="text-sm" style={{ color: "var(--color-text-muted)" }}>
+          {isBike
+            ? `負荷 ${ex.weight_setting ?? "—"} / RPM ${ex.cardio_rpm ?? "—"} / ${ex.cardio_duration_min ?? "—"}分`
+            : `${ex.weight_setting ?? "—"} km/h / 傾斜 ${ex.cardio_incline ?? 0}% / ${ex.cardio_duration_min ?? "—"}分`}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${isBike ? 3 : 3}, 1fr)` }}>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>
+                時間（分）
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={180}
+                value={duration}
+                onChange={(e) => setDuration(e.target.value)}
+                onBlur={saveParams}
+                className={inputClass}
+                style={inputStyle}
+                placeholder="—"
+              />
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>
+                {isBike ? "負荷レベル" : "スピード km/h"}
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={isBike ? 25 : 25}
+                step={isBike ? 1 : 0.5}
+                value={speed}
+                onChange={(e) => setSpeed(e.target.value)}
+                onBlur={saveParams}
+                className={inputClass}
+                style={inputStyle}
+                placeholder="—"
+              />
+            </div>
+            {isBike ? (
+              <div className="flex flex-col gap-0.5">
+                <span className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>
+                  RPM
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={200}
+                  value={rpm}
+                  onChange={(e) => setRpm(e.target.value)}
+                  onBlur={saveParams}
+                  className={inputClass}
+                  style={inputStyle}
+                  placeholder="—"
+                />
+              </div>
+            ) : (
+              <div className="flex flex-col gap-0.5">
+                <span className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>
+                  傾斜 %
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  max={15}
+                  step={0.5}
+                  value={incline}
+                  onChange={(e) => setIncline(e.target.value)}
+                  onBlur={saveParams}
+                  className={inputClass}
+                  style={inputStyle}
+                  placeholder="0"
+                />
+              </div>
+            )}
+          </div>
+          {previewExp > 0 && !isDone && (
+            <p className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>
+              予測 {previewExp.toLocaleString()} EXP
+            </p>
+          )}
+          <button
+            onClick={() => onToggle(ex.id, 1)}
+            className="w-full py-2.5 rounded-lg text-sm font-bold min-h-[44px]"
+            style={{
+              background: isDone ? "var(--color-accent)" : "var(--color-surface-high)",
+              color: isDone ? "#000" : "var(--color-text-muted)",
+            }}
+          >
+            {isDone ? "完了済み ✓" : "完了"}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -286,6 +465,24 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
     },
   });
 
+  const cardioEdit = useMutation({
+    mutationFn: ({ seId, params }: { seId: number; params: Record<string, number | null> }) =>
+      apiFetch<{ session_total_exp: number; category_exp: CategoryExp }>(
+        `/session-exercises/${seId}`,
+        { method: "PATCH", body: JSON.stringify(params) }
+      ),
+    onSuccess: (result) => {
+      qc.setQueryData<SessionDetailResponse>(["session", sessionId], (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          session: { ...old.session, total_exp: result.session_total_exp },
+          category_exp: result.category_exp,
+        };
+      });
+    },
+  });
+
   async function handleFinish() {
     setFinishing(true);
     try {
@@ -341,8 +538,11 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
           <span style={{ color: "var(--color-upper)" }}>上肢 {category_exp.上肢.toLocaleString()}</span>
           <span style={{ color: "var(--color-lower)" }}>下肢 {category_exp.下肢.toLocaleString()}</span>
           <span style={{ color: "var(--color-core)" }}>体幹 {category_exp.体幹.toLocaleString()}</span>
+          {(category_exp.有酸素 ?? 0) > 0 && (
+            <span style={{ color: "var(--color-text-muted)" }}>有酸素 {(category_exp.有酸素 ?? 0).toLocaleString()}</span>
+          )}
           {(() => {
-            const other = totalExp - category_exp.上肢 - category_exp.下肢 - category_exp.体幹;
+            const other = totalExp - category_exp.上肢 - category_exp.下肢 - category_exp.体幹 - (category_exp.有酸素 ?? 0);
             return other > 0 ? (
               <span style={{ color: "var(--color-text-muted)" }}>その他 {other.toLocaleString()}</span>
             ) : null;
@@ -351,6 +551,19 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
       </div>
 
       {exercises.map((ex) => {
+        if (ex.cardio_subtype) {
+          return (
+            <CardioCard
+              key={ex.id}
+              ex={ex}
+              sessionId={sessionId}
+              finished={!!session.finished_at}
+              onToggle={(seId, setNum) => toggle.mutate({ seId, setNum })}
+              onSave={(seId, params) => cardioEdit.mutate({ seId, params })}
+            />
+          );
+        }
+
         if (ex.skipped) {
           return (
             <div

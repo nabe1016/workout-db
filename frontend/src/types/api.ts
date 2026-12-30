@@ -98,12 +98,17 @@ export interface SessionExercise {
   prev_reps?: number | null;
   prev_sets?: number | null;
   prev_mode?: string | null;
+  cardio_subtype?: "treadmill" | "bike" | null;
+  cardio_duration_min?: number | null;
+  cardio_incline?: number | null;
+  cardio_rpm?: number | null;
 }
 
 export interface CategoryExp {
   上肢: number;
   下肢: number;
   体幹: number;
+  有酸素?: number;
 }
 
 export interface SessionDetailResponse {

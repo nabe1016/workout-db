@@ -472,13 +472,13 @@ function WeeklyStatsCard({ weekly, volume }: { weekly: SessionAnalytics["weekly_
       {/* Stacked category bar */}
       <div className="h-3 rounded-full overflow-hidden flex gap-0.5">
         {cats.map(({ key, label }) => {
-          const pct = (weekly.cat_exp[key] / catTotal) * 100;
+          const pct = ((weekly.cat_exp[key] ?? 0) / catTotal) * 100;
           if (pct < 1) return null;
           return (
             <div
               key={label}
               style={{ width: `${pct}%`, background: BODY_PART_COLOR[key] }}
-              title={`${label}: ${weekly.cat_exp[key].toLocaleString()} EXP`}
+              title={`${label}: ${(weekly.cat_exp[key] ?? 0).toLocaleString()} EXP`}
             />
           );
         })}
@@ -487,7 +487,7 @@ function WeeklyStatsCard({ weekly, volume }: { weekly: SessionAnalytics["weekly_
         {cats.map(({ key, label }) => (
           <div key={label} className="flex items-center gap-1">
             <div className="w-2 h-2 rounded-full" style={{ background: BODY_PART_COLOR[key] }} />
-            <span className="text-[10px]" style={{ color: "var(--color-text-muted)" }}>{label} {weekly.cat_exp[key].toLocaleString()}</span>
+            <span className="text-[10px]" style={{ color: "var(--color-text-muted)" }}>{label} {(weekly.cat_exp[key] ?? 0).toLocaleString()}</span>
           </div>
         ))}
       </div>

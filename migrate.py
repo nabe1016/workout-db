@@ -91,6 +91,18 @@ cur.execute("""
 core_fixed = cur.rowcount
 print(f"Fixed body_part: 上肢={upper_fixed}, 下肢={lower_fixed}, 体幹={core_fixed}")
 
+# Seed cardio exercises
+cur.execute("""
+    INSERT INTO exercises (name, body_part, cardio_subtype, needs_bench, location)
+    VALUES
+        ('ランニングマシン', '有酸素', 'treadmill', false, 'gym'),
+        ('バイクエクササイズ',  '有酸素', 'bike',      false, 'gym')
+    ON CONFLICT (name) DO UPDATE SET
+        body_part      = EXCLUDED.body_part,
+        cardio_subtype = EXCLUDED.cardio_subtype
+""")
+print(f"Seeded cardio exercises (upsert)")
+
 cur.close()
 conn.close()
 print("Migration complete.")

@@ -102,6 +102,11 @@ def ensure_schema():
         "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS set8_at TIMESTAMP",
         "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS set9_at TIMESTAMP",
         "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS set10_at TIMESTAMP",
+        # cardio (有酸素) support
+        "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS cardio_duration_min INTEGER",
+        "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS cardio_incline NUMERIC(4,1)",
+        "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS cardio_rpm INTEGER",
+        "ALTER TABLE exercises ADD COLUMN IF NOT EXISTS cardio_subtype TEXT",
     ]
     with _conn() as conn:
         cur = conn.cursor()
@@ -186,7 +191,8 @@ def get_session_with_exercises(session_id: int):
                       WHERE se_m.exercise_id = se.exercise_id
                         AND se_m.one_rep_max IS NOT NULL)
                    ) AS max_orm,
-                   COALESCE(se.unilateral_type, ex.unilateral_type) AS unilateral_type
+                   COALESCE(se.unilateral_type, ex.unilateral_type) AS unilateral_type,
+                   ex.cardio_subtype
             FROM session_exercises se
             JOIN exercises ex ON ex.id = se.exercise_id
             WHERE se.session_id = %s
@@ -1275,6 +1281,48 @@ def copy_my_set_to_session(my_set_id: int, session_id: int) -> int:
 
 # ── Inline set toggle ─────────────────────────────────────────────────────────
 
+def update_se_cardio(se_id: int, duration_min=None, incline=None, rpm=None,
+                     speed_or_resistance=None) -> dict | None:
+    """Update cardio params and recalculate EXP. Returns {session_total_exp, category_exp}."""
+    with _conn() as conn:
+        cur = conn.cursor()
+        updates, params = [], []
+        if duration_min is not None:
+            updates.append("cardio_duration_min = %s"); params.append(int(duration_min))
+        if incline is not None:
+            updates.append("cardio_incline = %s"); params.append(float(incline))
+        if rpm is not None:
+            updates.append("cardio_rpm = %s"); params.append(int(rpm))
+        if speed_or_resistance is not None:
+            updates.append("weight_setting = %s"); params.append(float(speed_or_resistance))
+        if updates:
+            params.append(se_id)
+            cur.execute(f"UPDATE session_exercises SET {', '.join(updates)} WHERE id = %s", params)
+        cur.execute("SELECT session_id FROM session_exercises WHERE id = %s", (se_id,))
+        row = cur.fetchone()
+        if row is None:
+            return None
+        session_id = row["session_id"]
+    recalc = recalculate_all_exp(session_id)
+    return {"session_total_exp": recalc["session_total_exp"], "category_exp": recalc["category_exp"]}
+
+
+def _calc_cardio_exp(se_row: dict, cardio_subtype: str) -> int:
+    """Calculate EXP for a completed cardio exercise."""
+    duration = int(se_row.get("cardio_duration_min") or 0)
+    param = float(se_row.get("weight_setting") or 0)
+    if not duration or not param:
+        return 0
+    if cardio_subtype == "bike":
+        rpm = int(se_row.get("cardio_rpm") or 0)
+        if not rpm:
+            return 0
+        return round(param * rpm * duration * 0.1)
+    # treadmill: speed × time × (1 + incline × 0.05) × 10
+    incline = float(se_row.get("cardio_incline") or 0)
+    return round(param * duration * (1 + incline * 0.05) * 10)
+
+
 def toggle_set_completion(se_id: int, set_num: int) -> dict:
     """Toggle one set for a session_exercise. Returns updated state dict."""
     col = f"set{set_num}_completed"
@@ -1282,7 +1330,8 @@ def toggle_set_completion(se_id: int, set_num: int) -> dict:
         cur = conn.cursor()
         cur.execute("""
             SELECT se.*, ws.rep_count AS session_rep_count,
-                   ex.bodyweight_ratio, ex.is_assisted, ex.one_rep_max AS ex_one_rep_max
+                   ex.bodyweight_ratio, ex.is_assisted, ex.one_rep_max AS ex_one_rep_max,
+                   ex.cardio_subtype
             FROM session_exercises se
             JOIN workout_sessions ws ON ws.id = se.session_id
             JOIN exercises ex ON ex.id = se.exercise_id
@@ -1320,11 +1369,15 @@ def toggle_set_completion(se_id: int, set_num: int) -> dict:
             weight = se["weight_low_load"] if se["weight_low_load"] else se["weight_setting"]
         else:
             weight = se["weight_setting"] if se["weight_setting"] else se["weight_low_load"]
-        default_reps = 25 if mode == "low" else 10
-        reps = se["reps"] or se["session_rep_count"] or default_reps
-        unilateral_type = se.get("unilateral_type")
-        effective_count = (completed_count / 2) if unilateral_type else completed_count
-        exp = round((weight or 1) * reps * effective_count)
+        cardio_subtype = se.get("cardio_subtype")
+        if cardio_subtype:
+            exp = _calc_cardio_exp(dict(se), cardio_subtype) if new_val else 0
+        else:
+            default_reps = 25 if mode == "low" else 10
+            reps = se["reps"] or se["session_rep_count"] or default_reps
+            unilateral_type = se.get("unilateral_type")
+            effective_count = (completed_count / 2) if unilateral_type else completed_count
+            exp = round((weight or 1) * reps * effective_count)
 
         # Check progressive overload criteria
         reps_val = se.get("reps") or 0
@@ -2301,6 +2354,7 @@ def recalculate_all_exp(session_id: int) -> dict:
         cur.execute("""
             SELECT se.*,
                    ex.bodyweight_ratio,
+                   ex.cardio_subtype,
                    COALESCE(
                      se.weight_setting,
                      ROUND((COALESCE(
@@ -2331,25 +2385,30 @@ def recalculate_all_exp(session_id: int) -> dict:
 
         exercise_exp = {}
         for se in exercises:
-            mode = se.get("load_mode") or "high"
-            bw_ratio = se.get("bodyweight_ratio")
-            reps = se.get("reps") or 10
-
-            completions = {i: bool(se.get(f"set{i}_completed")) for i in range(1, 11)}
-            completed_count = sum(1 for v in completions.values() if v)
-
-            w_high = se["weight_setting"]
-            w_low = se["weight_low_load"]
-            if bw_ratio and not w_high and not w_low:
-                weight = round(body_weight * float(bw_ratio), 1)
-            elif mode == "low":
-                weight = w_low or w_high
+            cardio_subtype = se.get("cardio_subtype")
+            if cardio_subtype:
+                # cardio EXP: only if set1 completed
+                exp = _calc_cardio_exp(dict(se), cardio_subtype) if se.get("set1_completed") else 0
             else:
-                weight = w_high or w_low
+                mode = se.get("load_mode") or "high"
+                bw_ratio = se.get("bodyweight_ratio")
+                reps = se.get("reps") or 10
 
-            unilateral_type = se.get("unilateral_type")
-            effective_count = (completed_count / 2) if unilateral_type else completed_count
-            exp = round((weight or 1) * reps * effective_count)
+                completions = {i: bool(se.get(f"set{i}_completed")) for i in range(1, 11)}
+                completed_count = sum(1 for v in completions.values() if v)
+
+                w_high = se["weight_setting"]
+                w_low = se["weight_low_load"]
+                if bw_ratio and not w_high and not w_low:
+                    weight = round(body_weight * float(bw_ratio), 1)
+                elif mode == "low":
+                    weight = w_low or w_high
+                else:
+                    weight = w_high or w_low
+
+                unilateral_type = se.get("unilateral_type")
+                effective_count = (completed_count / 2) if unilateral_type else completed_count
+                exp = round((weight or 1) * reps * effective_count)
             cur.execute(
                 "UPDATE session_exercises SET exp_earned = %s WHERE id = %s",
                 (exp, se["id"])
@@ -2369,7 +2428,7 @@ def recalculate_all_exp(session_id: int) -> dict:
             WHERE se.session_id = %s
             GROUP BY ex.body_part
         """, (session_id,))
-        category_exp = {"上肢": 0, "下肢": 0, "体幹": 0}
+        category_exp = {"上肢": 0, "下肢": 0, "体幹": 0, "有酸素": 0}
         for row in cur.fetchall():
             if row["body_part"] in category_exp:
                 category_exp[row["body_part"]] = int(row["cat_exp"])
