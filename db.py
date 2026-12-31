@@ -1394,8 +1394,7 @@ def update_se_cardio(se_id: int, duration_min=None, incline=None, rpm=None,
 def _calc_cardio_exp(se_row: dict, cardio_subtype: str) -> int:
     """Calculate EXP for a completed cardio exercise.
     Calories-first: calories × 10.
-    Fallback: treadmill = RPM × time × (1 + incline×0.05) × 0.5,
-              bike = resistance × RPM × time × 0.1
+    Fallback: RPM × time × (1 + incline×0.05) × 0.5  (incline=0 for bike)
     """
     calories = int(se_row.get("cardio_calories") or 0)
     if calories:
@@ -1405,10 +1404,7 @@ def _calc_cardio_exp(se_row: dict, cardio_subtype: str) -> int:
     if not duration or not rpm:
         return 0
     if cardio_subtype == "bike":
-        resistance = float(se_row.get("weight_setting") or 0)
-        if not resistance:
-            return 0
-        return round(resistance * rpm * duration * 0.1)
+        return round(rpm * duration * 0.5)
     # treadmill: RPM × time × (1 + incline × 0.05) × 0.5
     incline = float(se_row.get("cardio_incline") or 0)
     return round(rpm * duration * (1 + incline * 0.05) * 0.5)

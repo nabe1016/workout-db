@@ -167,7 +167,6 @@ function CardioCard({
   const [duration, setDuration] = useState(String(ex.cardio_duration_min ?? ""));
   const [rpm, setRpm] = useState(String(ex.cardio_rpm ?? ""));
   const [incline, setIncline] = useState(String(ex.cardio_incline ?? "0"));
-  const [resistance, setResistance] = useState(String(ex.weight_setting != null ? ex.weight_setting : ""));
   const [calories, setCalories] = useState(String(ex.cardio_calories ?? ""));
 
   const previewExp = useMemo(() => {
@@ -176,30 +175,21 @@ function CardioCard({
     const d = Number(duration) || 0;
     const r = Number(rpm) || 0;
     if (!d || !r) return 0;
-    if (isBike) {
-      const res = Number(resistance) || 0;
-      if (!res) return 0;
-      return Math.round(res * r * d * 0.1);
-    }
-    const inc = Number(incline) || 0;
+    const inc = isBike ? 0 : (Number(incline) || 0);
     return Math.round(r * d * (1 + inc * 0.05) * 0.5);
-  }, [calories, duration, rpm, incline, resistance, isBike]);
+  }, [calories, duration, rpm, incline, isBike]);
 
-  function saveWith(overrides: Partial<{duration: string; rpm: string; incline: string; resistance: string; calories: string}>) {
+  function saveWith(overrides: Partial<{duration: string; rpm: string; incline: string; calories: string}>) {
     const d = overrides.duration ?? duration;
     const r = overrides.rpm ?? rpm;
     const inc = overrides.incline ?? incline;
-    const res = overrides.resistance ?? resistance;
     const cal = overrides.calories ?? calories;
     const params: Record<string, number | null> = {
       cardio_duration_min: Number(d) || null,
       cardio_calories: Number(cal) || null,
+      cardio_rpm: Number(r) || null,
     };
-    if (isBike) {
-      params.cardio_resistance = Number(res) || null;
-      params.cardio_rpm = Number(r) || null;
-    } else {
-      params.cardio_rpm = Number(r) || null;
+    if (!isBike) {
       params.cardio_incline = Number(inc) || null;
     }
     onSave(ex.id, params);
@@ -271,18 +261,15 @@ function CardioCard({
             <Sel label="カロリー (kcal)" value={calories} opts={CALORIE_OPTS} highlight={!!calories}
               onChange={(v) => { setCalories(v); saveWith({calories: v}); }} />
             {isBike ? (
-              <Sel label="負荷レベル" value={resistance} opts={RESISTANCE_OPTS}
-                onChange={(v) => { setResistance(v); saveWith({resistance: v}); }} />
-            ) : (
-              <Sel label="回転数/分" value={rpm} opts={TREADMILL_RPM_OPTS}
-                onChange={(v) => { setRpm(v); saveWith({rpm: v}); }} />
-            )}
-            {isBike ? (
-              <Sel label="RPM" value={rpm} opts={BIKE_RPM_OPTS}
+              <Sel label="平均回転数/分" value={rpm} opts={BIKE_RPM_OPTS}
                 onChange={(v) => { setRpm(v); saveWith({rpm: v}); }} />
             ) : (
-              <Sel label="傾斜 %" value={incline} opts={INCLINE_OPTS}
-                onChange={(v) => { setIncline(v); saveWith({incline: v}); }} />
+              <>
+                <Sel label="回転数/分" value={rpm} opts={TREADMILL_RPM_OPTS}
+                  onChange={(v) => { setRpm(v); saveWith({rpm: v}); }} />
+                <Sel label="傾斜 %" value={incline} opts={INCLINE_OPTS}
+                  onChange={(v) => { setIncline(v); saveWith({incline: v}); }} />
+              </>
             )}
           </div>
           {previewExp > 0 && !isDone && (
