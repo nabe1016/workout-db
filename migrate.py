@@ -103,6 +103,31 @@ cur.execute("""
 """)
 print(f"Seeded cardio exercises (upsert)")
 
+# Update existing exercises that are cardio by name but not yet classified
+cur.execute("""
+    UPDATE exercises
+    SET body_part = '有酸素', cardio_subtype = 'treadmill'
+    WHERE cardio_subtype IS NULL
+      AND (
+        name ILIKE '%ランニング%'
+        OR name ILIKE '%トレッドミル%'
+        OR name ILIKE '%ジョギング%'
+      )
+""")
+treadmill_fixed = cur.rowcount
+cur.execute("""
+    UPDATE exercises
+    SET body_part = '有酸素', cardio_subtype = 'bike'
+    WHERE cardio_subtype IS NULL
+      AND (
+        name ILIKE '%バイク%'
+        OR name ILIKE '%サイクル%'
+        OR name ILIKE '%エアロバイク%'
+      )
+""")
+bike_fixed = cur.rowcount
+print(f"Fixed cardio exercises: treadmill={treadmill_fixed}, bike={bike_fixed}")
+
 cur.close()
 conn.close()
 print("Migration complete.")
