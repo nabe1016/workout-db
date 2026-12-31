@@ -1377,25 +1377,25 @@ def update_se_cardio(se_id: int, duration_min=None, incline=None, rpm=None,
 
 def _calc_cardio_exp(se_row: dict, cardio_subtype: str) -> int:
     """Calculate EXP for a completed cardio exercise.
-    Calories-first: if cardio_calories is set, use calories × 10.
-    Fallback: treadmill = speed × time × (1 + incline×0.05) × 10,
+    Calories-first: calories × 10.
+    Fallback: treadmill = RPM × time × (1 + incline×0.05) × 0.5,
               bike = resistance × RPM × time × 0.1
     """
     calories = int(se_row.get("cardio_calories") or 0)
     if calories:
         return calories * 10
     duration = int(se_row.get("cardio_duration_min") or 0)
-    param = float(se_row.get("weight_setting") or 0)
-    if not duration or not param:
+    rpm = int(se_row.get("cardio_rpm") or 0)
+    if not duration or not rpm:
         return 0
     if cardio_subtype == "bike":
-        rpm = int(se_row.get("cardio_rpm") or 0)
-        if not rpm:
+        resistance = float(se_row.get("weight_setting") or 0)
+        if not resistance:
             return 0
-        return round(param * rpm * duration * 0.1)
-    # treadmill: speed × time × (1 + incline × 0.05) × 10
+        return round(resistance * rpm * duration * 0.1)
+    # treadmill: RPM × time × (1 + incline × 0.05) × 0.5
     incline = float(se_row.get("cardio_incline") or 0)
-    return round(param * duration * (1 + incline * 0.05) * 10)
+    return round(rpm * duration * (1 + incline * 0.05) * 0.5)
 
 
 def toggle_set_completion(se_id: int, set_num: int) -> dict:

@@ -139,6 +139,13 @@ function SetButton({
   );
 }
 
+const DURATION_OPTS = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,25,30,35,40,45,50,55,60,70,80,90];
+const CALORIE_OPTS = [10,20,30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,220,250,300,350,400,500];
+const TREADMILL_RPM_OPTS = [50,55,60,65,70,75,80,85,90,95,100,105,110,115,120,125,130,135,140,145,150,160,170,180,190,200];
+const INCLINE_OPTS = [0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,6,7,8,9,10,12,15];
+const RESISTANCE_OPTS = Array.from({length: 25}, (_, i) => i + 1);
+const BIKE_RPM_OPTS = [30,35,40,45,50,55,60,65,70,75,80,85,90,95,100,105,110,115,120];
+
 function CardioCard({
   ex,
   sessionId,
@@ -158,47 +165,67 @@ function CardioCard({
   const isDone = !!ex.set1_completed;
 
   const [duration, setDuration] = useState(String(ex.cardio_duration_min ?? ""));
-  const [speed, setSpeed] = useState(String(ex.weight_setting != null ? ex.weight_setting : ""));
-  const [incline, setIncline] = useState(String(ex.cardio_incline ?? ""));
   const [rpm, setRpm] = useState(String(ex.cardio_rpm ?? ""));
+  const [incline, setIncline] = useState(String(ex.cardio_incline ?? "0"));
+  const [resistance, setResistance] = useState(String(ex.weight_setting != null ? ex.weight_setting : ""));
   const [calories, setCalories] = useState(String(ex.cardio_calories ?? ""));
 
   const previewExp = useMemo(() => {
     const cal = Number(calories) || 0;
     if (cal) return cal * 10;
     const d = Number(duration) || 0;
-    const p = Number(speed) || 0;
-    if (!d || !p) return 0;
+    const r = Number(rpm) || 0;
+    if (!d || !r) return 0;
     if (isBike) {
-      const r = Number(rpm) || 0;
-      if (!r) return 0;
-      return Math.round(p * r * d * 0.1);
+      const res = Number(resistance) || 0;
+      if (!res) return 0;
+      return Math.round(res * r * d * 0.1);
     }
     const inc = Number(incline) || 0;
-    return Math.round(p * d * (1 + inc * 0.05) * 10);
-  }, [calories, duration, speed, incline, rpm, isBike]);
+    return Math.round(r * d * (1 + inc * 0.05) * 0.5);
+  }, [calories, duration, rpm, incline, resistance, isBike]);
 
-  function saveParams() {
+  function saveWith(overrides: Partial<{duration: string; rpm: string; incline: string; resistance: string; calories: string}>) {
+    const d = overrides.duration ?? duration;
+    const r = overrides.rpm ?? rpm;
+    const inc = overrides.incline ?? incline;
+    const res = overrides.resistance ?? resistance;
+    const cal = overrides.calories ?? calories;
     const params: Record<string, number | null> = {
-      cardio_duration_min: Number(duration) || null,
-      cardio_calories: Number(calories) || null,
+      cardio_duration_min: Number(d) || null,
+      cardio_calories: Number(cal) || null,
     };
     if (isBike) {
-      params.cardio_resistance = Number(speed) || null;
-      params.cardio_rpm = Number(rpm) || null;
+      params.cardio_resistance = Number(res) || null;
+      params.cardio_rpm = Number(r) || null;
     } else {
-      params.cardio_speed = Number(speed) || null;
-      params.cardio_incline = Number(incline) || null;
+      params.cardio_rpm = Number(r) || null;
+      params.cardio_incline = Number(inc) || null;
     }
     onSave(ex.id, params);
   }
 
-  const inputClass = "rounded-lg px-2 py-1.5 text-sm font-medium min-h-[40px] w-full text-center";
-  const inputStyle = {
+  const selClass = "rounded-lg px-2 py-1.5 text-sm font-medium min-h-[44px] w-full text-center appearance-none cursor-pointer";
+  const selStyle = (highlight?: boolean) => ({
     background: "var(--color-surface-high)",
     color: "var(--color-text)",
-    border: "1px solid var(--color-border)",
-  };
+    border: `1px solid ${highlight ? "var(--color-accent)" : "var(--color-border)"}`,
+  });
+
+  function Sel({ label, value, opts, onChange, highlight }: {
+    label: string; value: string; opts: number[];
+    onChange: (v: string) => void; highlight?: boolean;
+  }) {
+    return (
+      <div className="flex flex-col gap-0.5">
+        <span className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>{label}</span>
+        <select value={value} onChange={(e) => onChange(e.target.value)} className={selClass} style={selStyle(highlight)}>
+          <option value="">—</option>
+          {opts.map((o) => <option key={o} value={String(o)}>{o}</option>)}
+        </select>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -233,99 +260,29 @@ function CardioCard({
         <div className="text-sm" style={{ color: "var(--color-text-muted)" }}>
           {isBike
             ? `負荷 ${ex.weight_setting ?? "—"} / RPM ${ex.cardio_rpm ?? "—"} / ${ex.cardio_duration_min ?? "—"}分`
-            : `${ex.weight_setting ?? "—"} km/h / 傾斜 ${ex.cardio_incline ?? 0}% / ${ex.cardio_duration_min ?? "—"}分`}
+            : `回転数 ${ex.cardio_rpm ?? "—"} / 傾斜 ${ex.cardio_incline ?? 0}% / ${ex.cardio_duration_min ?? "—"}分`}
           {ex.cardio_calories ? ` / ${ex.cardio_calories} kcal` : ""}
         </div>
       ) : (
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-2">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>
-                時間（分）
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={180}
-                value={duration}
-                onChange={(e) => setDuration(e.target.value)}
-                onBlur={saveParams}
-                className={inputClass}
-                style={inputStyle}
-                placeholder="—"
-              />
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>
-                カロリー (kcal)
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={2000}
-                value={calories}
-                onChange={(e) => setCalories(e.target.value)}
-                onBlur={saveParams}
-                className={inputClass}
-                style={{
-                  ...inputStyle,
-                  border: calories ? "1px solid var(--color-accent)" : inputStyle.border,
-                }}
-                placeholder="—"
-              />
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>
-                {isBike ? "負荷レベル" : "スピード km/h"}
-              </span>
-              <input
-                type="number"
-                min={1}
-                max={25}
-                step={isBike ? 1 : 0.5}
-                value={speed}
-                onChange={(e) => setSpeed(e.target.value)}
-                onBlur={saveParams}
-                className={inputClass}
-                style={inputStyle}
-                placeholder="—"
-              />
-            </div>
+            <Sel label="時間（分）" value={duration} opts={DURATION_OPTS}
+              onChange={(v) => { setDuration(v); saveWith({duration: v}); }} />
+            <Sel label="カロリー (kcal)" value={calories} opts={CALORIE_OPTS} highlight={!!calories}
+              onChange={(v) => { setCalories(v); saveWith({calories: v}); }} />
             {isBike ? (
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>
-                  RPM
-                </span>
-                <input
-                  type="number"
-                  min={1}
-                  max={200}
-                  value={rpm}
-                  onChange={(e) => setRpm(e.target.value)}
-                  onBlur={saveParams}
-                  className={inputClass}
-                  style={inputStyle}
-                  placeholder="—"
-                />
-              </div>
+              <Sel label="負荷レベル" value={resistance} opts={RESISTANCE_OPTS}
+                onChange={(v) => { setResistance(v); saveWith({resistance: v}); }} />
             ) : (
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>
-                  傾斜 %
-                </span>
-                <input
-                  type="number"
-                  min={0}
-                  max={15}
-                  step={0.5}
-                  value={incline}
-                  onChange={(e) => setIncline(e.target.value)}
-                  onBlur={saveParams}
-                  className={inputClass}
-                  style={inputStyle}
-                  placeholder="0"
-                />
-              </div>
+              <Sel label="回転数/分" value={rpm} opts={TREADMILL_RPM_OPTS}
+                onChange={(v) => { setRpm(v); saveWith({rpm: v}); }} />
+            )}
+            {isBike ? (
+              <Sel label="RPM" value={rpm} opts={BIKE_RPM_OPTS}
+                onChange={(v) => { setRpm(v); saveWith({rpm: v}); }} />
+            ) : (
+              <Sel label="傾斜 %" value={incline} opts={INCLINE_OPTS}
+                onChange={(v) => { setIncline(v); saveWith({incline: v}); }} />
             )}
           </div>
           {previewExp > 0 && !isDone && (
