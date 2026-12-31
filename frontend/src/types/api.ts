@@ -102,6 +102,7 @@ export interface SessionExercise {
   cardio_duration_min?: number | null;
   cardio_incline?: number | null;
   cardio_rpm?: number | null;
+  cardio_calories?: number | null;
 }
 
 export interface CategoryExp {

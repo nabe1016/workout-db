@@ -159,8 +159,11 @@ function CardioCard({
   const [speed, setSpeed] = useState(String(ex.weight_setting != null ? ex.weight_setting : ""));
   const [incline, setIncline] = useState(String(ex.cardio_incline ?? ""));
   const [rpm, setRpm] = useState(String(ex.cardio_rpm ?? ""));
+  const [calories, setCalories] = useState(String(ex.cardio_calories ?? ""));
 
   const previewExp = useMemo(() => {
+    const cal = Number(calories) || 0;
+    if (cal) return cal * 10;
     const d = Number(duration) || 0;
     const p = Number(speed) || 0;
     if (!d || !p) return 0;
@@ -171,11 +174,12 @@ function CardioCard({
     }
     const inc = Number(incline) || 0;
     return Math.round(p * d * (1 + inc * 0.05) * 10);
-  }, [duration, speed, incline, rpm, isBike]);
+  }, [calories, duration, speed, incline, rpm, isBike]);
 
   function saveParams() {
     const params: Record<string, number | null> = {
       cardio_duration_min: Number(duration) || null,
+      cardio_calories: Number(calories) || null,
     };
     if (isBike) {
       params.cardio_resistance = Number(speed) || null;
@@ -223,10 +227,11 @@ function CardioCard({
           {isBike
             ? `負荷 ${ex.weight_setting ?? "—"} / RPM ${ex.cardio_rpm ?? "—"} / ${ex.cardio_duration_min ?? "—"}分`
             : `${ex.weight_setting ?? "—"} km/h / 傾斜 ${ex.cardio_incline ?? 0}% / ${ex.cardio_duration_min ?? "—"}分`}
+          {ex.cardio_calories ? ` / ${ex.cardio_calories} kcal` : ""}
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${isBike ? 3 : 3}, 1fr)` }}>
+          <div className="grid grid-cols-2 gap-2">
             <div className="flex flex-col gap-0.5">
               <span className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>
                 時間（分）
@@ -245,12 +250,31 @@ function CardioCard({
             </div>
             <div className="flex flex-col gap-0.5">
               <span className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>
+                カロリー (kcal)
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={2000}
+                value={calories}
+                onChange={(e) => setCalories(e.target.value)}
+                onBlur={saveParams}
+                className={inputClass}
+                style={{
+                  ...inputStyle,
+                  border: calories ? "1px solid var(--color-accent)" : inputStyle.border,
+                }}
+                placeholder="—"
+              />
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>
                 {isBike ? "負荷レベル" : "スピード km/h"}
               </span>
               <input
                 type="number"
                 min={1}
-                max={isBike ? 25 : 25}
+                max={25}
                 step={isBike ? 1 : 0.5}
                 value={speed}
                 onChange={(e) => setSpeed(e.target.value)}

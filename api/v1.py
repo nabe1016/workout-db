@@ -368,7 +368,7 @@ def patch_session_exercise(se_id: int):
 
     # --- cardio params (有酸素種目) ---
     _cardio_keys = {"cardio_duration_min", "cardio_incline", "cardio_rpm",
-                    "cardio_speed", "cardio_resistance"}
+                    "cardio_speed", "cardio_resistance", "cardio_calories"}
     if _cardio_keys & set(data.keys()):
         result = db.update_se_cardio(
             se_id,
@@ -376,6 +376,7 @@ def patch_session_exercise(se_id: int):
             incline=data.get("cardio_incline"),
             rpm=data.get("cardio_rpm"),
             speed_or_resistance=data.get("cardio_speed") or data.get("cardio_resistance"),
+            calories=data.get("cardio_calories"),
         )
         if result is None:
             return _err("not_found", "session exercise not found", 404)

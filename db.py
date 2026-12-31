@@ -107,6 +107,7 @@ def ensure_schema():
         "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS cardio_incline NUMERIC(4,1)",
         "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS cardio_rpm INTEGER",
         "ALTER TABLE exercises ADD COLUMN IF NOT EXISTS cardio_subtype TEXT",
+        "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS cardio_calories INTEGER",
     ]
     with _conn() as conn:
         cur = conn.cursor()
@@ -1282,7 +1283,7 @@ def copy_my_set_to_session(my_set_id: int, session_id: int) -> int:
 # ── Inline set toggle ─────────────────────────────────────────────────────────
 
 def update_se_cardio(se_id: int, duration_min=None, incline=None, rpm=None,
-                     speed_or_resistance=None) -> dict | None:
+                     speed_or_resistance=None, calories=None) -> dict | None:
     """Update cardio params and recalculate EXP. Returns {session_total_exp, category_exp}."""
     with _conn() as conn:
         cur = conn.cursor()
@@ -1295,6 +1296,8 @@ def update_se_cardio(se_id: int, duration_min=None, incline=None, rpm=None,
             updates.append("cardio_rpm = %s"); params.append(int(rpm))
         if speed_or_resistance is not None:
             updates.append("weight_setting = %s"); params.append(float(speed_or_resistance))
+        if calories is not None:
+            updates.append("cardio_calories = %s"); params.append(int(calories) if calories else None)
         if updates:
             params.append(se_id)
             cur.execute(f"UPDATE session_exercises SET {', '.join(updates)} WHERE id = %s", params)
@@ -1308,7 +1311,14 @@ def update_se_cardio(se_id: int, duration_min=None, incline=None, rpm=None,
 
 
 def _calc_cardio_exp(se_row: dict, cardio_subtype: str) -> int:
-    """Calculate EXP for a completed cardio exercise."""
+    """Calculate EXP for a completed cardio exercise.
+    Calories-first: if cardio_calories is set, use calories × 10.
+    Fallback: treadmill = speed × time × (1 + incline×0.05) × 10,
+              bike = resistance × RPM × time × 0.1
+    """
+    calories = int(se_row.get("cardio_calories") or 0)
+    if calories:
+        return calories * 10
     duration = int(se_row.get("cardio_duration_min") or 0)
     param = float(se_row.get("weight_setting") or 0)
     if not duration or not param:
