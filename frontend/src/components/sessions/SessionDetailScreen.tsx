@@ -357,26 +357,40 @@ function ExerciseDeleteButton({
   onDeleted: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
   const del = useMutation({
     mutationFn: () =>
       apiFetch(`/session-exercises/${seId}`, { method: "DELETE" }),
-    onSuccess: onDeleted,
+    onSuccess: () => { setConfirming(false); onDeleted(); },
+    onError: (e: Error) => setErrMsg(e.message),
   });
+
+  if (errMsg) {
+    return (
+      <span
+        className="text-xs"
+        style={{ color: "var(--color-danger)", cursor: "pointer" }}
+        onClick={() => { setErrMsg(null); setConfirming(false); }}
+      >
+        エラー ✕
+      </span>
+    );
+  }
 
   if (confirming) {
     return (
       <div className="flex items-center gap-1">
         <button
-          onClick={() => del.mutate()}
+          onClick={(e) => { e.stopPropagation(); del.mutate(); }}
           disabled={del.isPending}
-          className="text-xs font-semibold px-2 py-1 rounded min-h-[32px]"
+          className="text-xs font-semibold px-3 py-2 rounded min-h-[44px]"
           style={{ background: "var(--color-danger)", color: "#fff", opacity: del.isPending ? 0.6 : 1 }}
         >
-          削除
+          {del.isPending ? "…" : "削除"}
         </button>
         <button
-          onClick={() => setConfirming(false)}
-          className="text-xs px-2 py-1 rounded min-h-[32px]"
+          onClick={(e) => { e.stopPropagation(); setConfirming(false); }}
+          className="text-xs px-3 py-2 rounded min-h-[44px]"
           style={{ background: "var(--color-surface-high)", color: "var(--color-text-muted)" }}
         >
           ✕
@@ -387,8 +401,8 @@ function ExerciseDeleteButton({
 
   return (
     <button
-      onClick={() => setConfirming(true)}
-      className="flex items-center justify-center rounded min-h-[36px] min-w-[36px]"
+      onClick={(e) => { e.stopPropagation(); setConfirming(true); }}
+      className="flex items-center justify-center rounded min-h-[44px] min-w-[44px]"
       style={{ color: "var(--color-text-muted)" }}
       aria-label="種目を削除"
     >
