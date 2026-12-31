@@ -333,6 +333,61 @@ def create_session_exercise(session_id, exercise_id, one_rep_max,
     return new_id
 
 
+def add_exercise_to_session(session_id: int, exercise_id: int) -> dict | None:
+    """Add an exercise to an ongoing session, pulling ORM/weight history automatically."""
+    with _conn() as conn:
+        cur = conn.cursor()
+        # Exercise master info
+        cur.execute("""
+            SELECT e.*, ms.rep_count
+            FROM exercises e
+            LEFT JOIN workout_sessions ms ON ms.id = %s
+            WHERE e.id = %s
+        """, (session_id, exercise_id))
+        ex = cur.fetchone()
+        if ex is None:
+            return None
+        # Latest ORM and weight from history
+        cur.execute("""
+            SELECT se.one_rep_max, se.weight_setting, se.weight_low_load, se.reps, se.unilateral_type
+            FROM session_exercises se
+            JOIN workout_sessions ws ON ws.id = se.session_id
+            WHERE se.exercise_id = %s AND se.one_rep_max IS NOT NULL
+            ORDER BY ws.session_date DESC LIMIT 1
+        """, (exercise_id,))
+        hist = cur.fetchone()
+        one_rep_max = (hist["one_rep_max"] if hist else None) or ex.get("one_rep_max")
+        weight_setting = hist["weight_setting"] if hist else None
+        weight_low_load = hist["weight_low_load"] if hist else None
+        reps = (hist["reps"] if hist else None) or ex.get("rep_count") or 8
+        unilateral_type = (hist["unilateral_type"] if hist else None) or ex.get("unilateral_type")
+        muscle_groups = ex.get("muscle_groups")
+        # Check if already in session (avoid duplicate)
+        cur.execute(
+            "SELECT id FROM session_exercises WHERE session_id=%s AND exercise_id=%s",
+            (session_id, exercise_id)
+        )
+        if cur.fetchone():
+            return None  # already added
+    se_id = create_session_exercise(
+        session_id, exercise_id, one_rep_max,
+        weight_setting, weight_low_load, reps,
+        False, False, False, 0, muscle_groups,
+        unilateral_type=unilateral_type,
+    )
+    with _conn() as conn:
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT se.*,
+                   ex.name AS exercise_name, ex.body_part, ex.unilateral_type AS ex_unilateral_type,
+                   ex.cardio_subtype
+            FROM session_exercises se
+            JOIN exercises ex ON ex.id = se.exercise_id
+            WHERE se.id = %s
+        """, (se_id,))
+        return dict(cur.fetchone())
+
+
 def update_session_exercise(se_id, session_id, exercise_id, one_rep_max,
                              weight_setting, weight_low_load, reps,
                              set1, set2, set3, exp_earned, muscle_groups) -> None:

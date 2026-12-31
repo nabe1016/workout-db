@@ -506,6 +506,20 @@ def get_session_advice(session_id: int):
     })
 
 
+# ── POST /api/v1/sessions/:id/exercises ──────────────────────────────────────
+
+@bp.route("/sessions/<int:session_id>/exercises", methods=["POST"])
+def add_session_exercise(session_id: int):
+    data = request.get_json(force=True) or {}
+    exercise_id = data.get("exercise_id")
+    if not exercise_id:
+        return _err("missing_field", "exercise_id required")
+    result = db.add_exercise_to_session(session_id, int(exercise_id))
+    if result is None:
+        return _err("conflict", "exercise already in session or not found", 409)
+    return jsonify({"exercise": _serialize(result)}), 201
+
+
 # ── DELETE /api/v1/body-metrics/:date ────────────────────────────────────────
 
 @bp.route("/body-metrics/<date_str>", methods=["DELETE"])

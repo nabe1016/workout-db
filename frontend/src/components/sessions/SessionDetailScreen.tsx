@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
-import type { SessionDetailResponse, SessionExercise, ToggleSetResult, CategoryExp } from "@/types/api";
+import type { SessionDetailResponse, SessionExercise, ToggleSetResult, CategoryExp, ExerciseMaster } from "@/types/api";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorRetry } from "@/components/ui/ErrorRetry";
 import { Trash2 } from "lucide-react";
@@ -342,6 +342,126 @@ function CardioCard({
   );
 }
 
+function AddExerciseModal({
+  sessionId,
+  onAdded,
+  onClose,
+}: {
+  sessionId: number;
+  onAdded: () => void;
+  onClose: () => void;
+}) {
+  const [search, setSearch] = useState("");
+  const { data } = useQuery<{ exercises: ExerciseMaster[] }>({
+    queryKey: ["exercises"],
+    queryFn: () => apiFetch("/exercises"),
+    staleTime: 5 * 60 * 1000,
+  });
+  const addMutation = useMutation({
+    mutationFn: (exerciseId: number) =>
+      apiFetch(`/sessions/${sessionId}/exercises`, {
+        method: "POST",
+        body: JSON.stringify({ exercise_id: exerciseId }),
+      }),
+    onSuccess: () => { onAdded(); onClose(); },
+  });
+
+  const filtered = (data?.exercises ?? []).filter((ex) => {
+    if (!search) return true;
+    return (
+      ex.name.toLowerCase().includes(search.toLowerCase()) ||
+      ex.body_part?.toLowerCase().includes(search.toLowerCase())
+    );
+  });
+
+  const BODY_PART_ORDER = ["上肢", "下肢", "体幹", "有酸素"];
+  const grouped = BODY_PART_ORDER.map((part) => ({
+    part,
+    items: filtered.filter((ex) => ex.body_part === part),
+  })).filter((g) => g.items.length > 0);
+  const otherItems = filtered.filter((ex) => !BODY_PART_ORDER.includes(ex.body_part ?? ""));
+  if (otherItems.length > 0) grouped.push({ part: "その他", items: otherItems });
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col"
+      style={{ background: "var(--color-background)" }}
+    >
+      {/* Header */}
+      <div
+        className="flex items-center gap-3 px-4 py-3 shrink-0"
+        style={{ borderBottom: "1px solid var(--color-border)" }}
+      >
+        <button
+          onClick={onClose}
+          className="text-sm font-medium min-h-[44px] px-2"
+          style={{ color: "var(--color-text-muted)" }}
+        >
+          キャンセル
+        </button>
+        <h2 className="flex-1 text-center font-bold">種目を追加</h2>
+        <div style={{ width: "60px" }} />
+      </div>
+
+      {/* Search */}
+      <div className="px-4 py-2 shrink-0">
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="種目名・部位で検索"
+          className="w-full px-3 py-2 rounded-lg text-sm min-h-[40px]"
+          style={{
+            background: "var(--color-surface-high)",
+            color: "var(--color-text)",
+            border: "1px solid var(--color-border)",
+          }}
+          autoFocus
+        />
+      </div>
+
+      {/* List */}
+      <div className="flex-1 overflow-y-auto px-4 pb-8">
+        {grouped.map(({ part, items }) => (
+          <div key={part} className="mb-4">
+            <div
+              className="text-xs font-semibold py-1 mb-1"
+              style={{ color: "var(--color-text-muted)" }}
+            >
+              {part}
+            </div>
+            {items.map((ex) => (
+              <button
+                key={ex.id}
+                onClick={() => addMutation.mutate(ex.id)}
+                disabled={addMutation.isPending}
+                className="w-full text-left px-3 py-3 rounded-lg mb-1 flex items-center justify-between min-h-[48px]"
+                style={{
+                  background: "var(--color-surface)",
+                  border: "1px solid var(--color-border)",
+                  opacity: addMutation.isPending ? 0.6 : 1,
+                }}
+              >
+                <span className="text-sm font-medium">{ex.name}</span>
+                {ex.one_rep_max && (
+                  <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+                    1RM {ex.one_rep_max} kg
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        ))}
+        {filtered.length === 0 && (
+          <p className="text-center text-sm py-8" style={{ color: "var(--color-text-muted)" }}>
+            該当する種目が見つかりません
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function DeleteButton({ sessionId }: { sessionId: number }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
@@ -399,6 +519,7 @@ function DeleteButton({ sessionId }: { sessionId: number }) {
 export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
   const router = useRouter();
   const [finishing, setFinishing] = useState(false);
+  const [showAddModal, setShowAddModal] = useState(false);
   const qc = useQueryClient();
   const { data, isLoading, isError, error, refetch } = useQuery<SessionDetailResponse>({
     queryKey: ["session", sessionId],
@@ -720,6 +841,20 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
         );
       })}
 
+      {!data.session.finished_at && (
+        <button
+          onClick={() => setShowAddModal(true)}
+          className="w-full py-3 rounded-[var(--radius-card)] font-bold text-sm min-h-[44px] mt-2"
+          style={{
+            background: "var(--color-surface-high)",
+            color: "var(--color-text)",
+            border: "1px dashed var(--color-border)",
+          }}
+        >
+          ＋ 種目を追加
+        </button>
+      )}
+
       {data.session.finished_at ? (
         <Link
           href={`/sessions/${sessionId}/finish`}
@@ -741,6 +876,14 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
         >
           {finishing ? "完了中..." : "セッションを完了する"}
         </button>
+      )}
+
+      {showAddModal && (
+        <AddExerciseModal
+          sessionId={sessionId}
+          onAdded={() => qc.invalidateQueries({ queryKey: ["session", sessionId] })}
+          onClose={() => setShowAddModal(false)}
+        />
       )}
     </div>
   );
