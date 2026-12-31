@@ -161,6 +161,20 @@ def list_exercises():
     return jsonify({"exercises": _serialize(list(exercises))})
 
 
+# ── POST /api/v1/exercises ────────────────────────────────────────────────────
+
+@bp.route("/exercises", methods=["POST"])
+def create_exercise():
+    data = request.get_json(force=True) or {}
+    name = (data.get("name") or "").strip()
+    if not name:
+        return _err("bad_request", "name is required", 400)
+    body_part = data.get("body_part") or "上肢"
+    cardio_subtype = data.get("cardio_subtype") or None
+    ex_id = db.create_exercise(name, body_part, cardio_subtype)
+    return jsonify({"id": ex_id, "name": name}), 201
+
+
 # ── GET /api/v1/exercises/:id ─────────────────────────────────────────────────
 
 @bp.route("/exercises/<int:exercise_id>")

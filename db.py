@@ -111,6 +111,9 @@ def ensure_schema():
         # auto-classify existing cardio exercises by name
         "UPDATE exercises SET cardio_subtype = 'treadmill' WHERE cardio_subtype IS NULL AND (name ILIKE '%ランニング%' OR name ILIKE '%トレッドミル%' OR name ILIKE '%ジョギング%')",
         "UPDATE exercises SET cardio_subtype = 'bike' WHERE cardio_subtype IS NULL AND (name ILIKE '%バイク%' OR name ILIKE '%サイクル%' OR name ILIKE '%エアロバイク%')",
+        # seed cardio exercises
+        "INSERT INTO exercises (name, body_part, needs_bench, location, exercise_type, measurement_type, cardio_subtype) VALUES ('ランニングマシン', '有酸素', FALSE, 'gym', 'cardio', 'time', 'treadmill') ON CONFLICT (name) DO UPDATE SET cardio_subtype = 'treadmill', body_part = '有酸素'",
+        "INSERT INTO exercises (name, body_part, needs_bench, location, exercise_type, measurement_type, cardio_subtype) VALUES ('エアロバイク', '有酸素', FALSE, 'gym', 'cardio', 'time', 'bike') ON CONFLICT (name) DO UPDATE SET cardio_subtype = 'bike', body_part = '有酸素'",
     ]
     with _conn() as conn:
         cur = conn.cursor()
@@ -666,6 +669,19 @@ def list_exercises_by_location(location: str) -> list:
                 ORDER BY name
             """)
         return cur.fetchall()
+
+
+def create_exercise(name: str, body_part: str, cardio_subtype: str | None = None) -> int:
+    exercise_type = "cardio" if cardio_subtype else "strength"
+    measurement_type = "time" if exercise_type == "cardio" else "reps"
+    with _conn() as conn:
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT INTO exercises (name, body_part, needs_bench, location, exercise_type, measurement_type, cardio_subtype)
+            VALUES (%s, %s, FALSE, 'gym', %s, %s, %s)
+            RETURNING id
+        """, (name, body_part, exercise_type, measurement_type, cardio_subtype))
+        return cur.fetchone()["id"]
 
 
 def list_exercises_with_latest_data() -> list:

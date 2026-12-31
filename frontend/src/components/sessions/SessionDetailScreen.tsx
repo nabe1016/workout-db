@@ -378,6 +378,12 @@ function AddExerciseModal({
   onClose: () => void;
 }) {
   const [search, setSearch] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newBodyPart, setNewBodyPart] = useState("上肢");
+  const [newCardioSubtype, setNewCardioSubtype] = useState("");
+  const qc = useQueryClient();
+
   const { data } = useQuery<{ exercises: ExerciseMaster[] }>({
     queryKey: ["exercises"],
     queryFn: () => apiFetch("/exercises"),
@@ -390,6 +396,25 @@ function AddExerciseModal({
         body: JSON.stringify({ exercise_id: exerciseId }),
       }),
     onSuccess: () => { onAdded(); onClose(); },
+  });
+  const createMutation = useMutation({
+    mutationFn: async () => {
+      const name = newName.trim() || search.trim();
+      if (!name) return;
+      const ex = await apiFetch<{ id: number }>("/exercises", {
+        method: "POST",
+        body: JSON.stringify({
+          name,
+          body_part: newBodyPart,
+          cardio_subtype: newBodyPart === "有酸素" ? (newCardioSubtype || null) : null,
+        }),
+      });
+      await apiFetch(`/sessions/${sessionId}/exercises`, {
+        method: "POST",
+        body: JSON.stringify({ exercise_id: ex.id }),
+      });
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["exercises"] }); onAdded(); onClose(); },
   });
 
   const filtered = (data?.exercises ?? []).filter((ex) => {
@@ -407,6 +432,12 @@ function AddExerciseModal({
   })).filter((g) => g.items.length > 0);
   const otherItems = filtered.filter((ex) => !BODY_PART_ORDER.includes(ex.body_part ?? ""));
   if (otherItems.length > 0) grouped.push({ part: "その他", items: otherItems });
+
+  const selStyle = {
+    background: "var(--color-surface-high)",
+    color: "var(--color-text)",
+    border: "1px solid var(--color-border)",
+  };
 
   return (
     <div
@@ -434,14 +465,10 @@ function AddExerciseModal({
         <input
           type="search"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => { setSearch(e.target.value); setShowCreate(false); }}
           placeholder="種目名・部位で検索"
           className="w-full px-3 py-2 rounded-lg text-sm min-h-[40px]"
-          style={{
-            background: "var(--color-surface-high)",
-            color: "var(--color-text)",
-            border: "1px solid var(--color-border)",
-          }}
+          style={selStyle}
           autoFocus
         />
       </div>
@@ -478,10 +505,70 @@ function AddExerciseModal({
             ))}
           </div>
         ))}
-        {filtered.length === 0 && (
-          <p className="text-center text-sm py-8" style={{ color: "var(--color-text-muted)" }}>
-            該当する種目が見つかりません
-          </p>
+
+        {/* 新規種目登録 */}
+        {(filtered.length === 0 || showCreate) ? (
+          <div
+            className="mt-2 p-4 rounded-lg flex flex-col gap-3"
+            style={{ background: "var(--color-surface)", border: "1px solid var(--color-border)" }}
+          >
+            <p className="text-sm font-semibold">新しい種目を登録</p>
+            <input
+              type="text"
+              value={newName || search}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="種目名を入力"
+              className="px-3 py-2 rounded-lg text-sm min-h-[44px]"
+              style={selStyle}
+            />
+            <select
+              value={newBodyPart}
+              onChange={(e) => { setNewBodyPart(e.target.value); setNewCardioSubtype(""); }}
+              className="px-3 py-2 rounded-lg text-sm min-h-[44px] appearance-none"
+              style={selStyle}
+            >
+              <option value="上肢">上肢</option>
+              <option value="下肢">下肢</option>
+              <option value="体幹">体幹</option>
+              <option value="有酸素">有酸素</option>
+            </select>
+            {newBodyPart === "有酸素" && (
+              <select
+                value={newCardioSubtype}
+                onChange={(e) => setNewCardioSubtype(e.target.value)}
+                className="px-3 py-2 rounded-lg text-sm min-h-[44px] appearance-none"
+                style={selStyle}
+              >
+                <option value="">マシン選択（任意）</option>
+                <option value="treadmill">トレッドミル</option>
+                <option value="bike">バイク</option>
+              </select>
+            )}
+            <button
+              onClick={() => createMutation.mutate()}
+              disabled={createMutation.isPending || !(newName.trim() || search.trim())}
+              className="w-full py-3 rounded-lg text-sm font-bold min-h-[44px]"
+              style={{
+                background: "var(--color-accent)",
+                color: "#000",
+                opacity: createMutation.isPending ? 0.6 : 1,
+              }}
+            >
+              {createMutation.isPending ? "登録中..." : "登録してセッションに追加"}
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={() => { setShowCreate(true); setNewName(search); }}
+            className="w-full py-3 rounded-lg text-sm font-bold min-h-[44px] mt-2"
+            style={{
+              background: "var(--color-surface-high)",
+              color: "var(--color-text-muted)",
+              border: "1px dashed var(--color-border)",
+            }}
+          >
+            ＋ 新しい種目を登録
+          </button>
         )}
       </div>
     </div>
