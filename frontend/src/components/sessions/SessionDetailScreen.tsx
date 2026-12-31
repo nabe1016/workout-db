@@ -145,12 +145,14 @@ function CardioCard({
   finished,
   onToggle,
   onSave,
+  onDeleted,
 }: {
   ex: SessionExercise;
   sessionId: number;
   finished: boolean;
   onToggle: (seId: number, setNum: number) => void;
   onSave: (seId: number, params: Record<string, number | null>) => void;
+  onDeleted: () => void;
 }) {
   const isBike = ex.cardio_subtype === "bike";
   const isDone = !!ex.set1_completed;
@@ -211,15 +213,20 @@ function CardioCard({
       }}
     >
       <div className="flex items-start justify-between mb-3">
-        <div>
+        <div className="flex-1 min-w-0">
           <span className="font-medium">{ex.exercise_name}</span>
           <span className="ml-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
             {ex.body_part}
           </span>
         </div>
-        <span className="text-sm font-bold" style={{ color: "var(--color-primary-text)" }}>
-          {(ex.exp_earned ?? previewExp).toLocaleString()} EXP
-        </span>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-sm font-bold" style={{ color: "var(--color-primary-text)" }}>
+            {(ex.exp_earned ?? previewExp).toLocaleString()} EXP
+          </span>
+          {!finished && (
+            <ExerciseDeleteButton seId={ex.id} onDeleted={onDeleted} />
+          )}
+        </div>
       </div>
 
       {finished ? (
@@ -339,6 +346,54 @@ function CardioCard({
         </div>
       )}
     </div>
+  );
+}
+
+function ExerciseDeleteButton({
+  seId,
+  onDeleted,
+}: {
+  seId: number;
+  onDeleted: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const del = useMutation({
+    mutationFn: () =>
+      apiFetch(`/session-exercises/${seId}`, { method: "DELETE" }),
+    onSuccess: onDeleted,
+  });
+
+  if (confirming) {
+    return (
+      <div className="flex items-center gap-1">
+        <button
+          onClick={() => del.mutate()}
+          disabled={del.isPending}
+          className="text-xs font-semibold px-2 py-1 rounded min-h-[32px]"
+          style={{ background: "var(--color-danger)", color: "#fff", opacity: del.isPending ? 0.6 : 1 }}
+        >
+          削除
+        </button>
+        <button
+          onClick={() => setConfirming(false)}
+          className="text-xs px-2 py-1 rounded min-h-[32px]"
+          style={{ background: "var(--color-surface-high)", color: "var(--color-text-muted)" }}
+        >
+          ✕
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      onClick={() => setConfirming(true)}
+      className="flex items-center justify-center rounded min-h-[36px] min-w-[36px]"
+      style={{ color: "var(--color-text-muted)" }}
+      aria-label="種目を削除"
+    >
+      <Trash2 size={16} />
+    </button>
   );
 }
 
@@ -705,6 +760,7 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
               finished={!!session.finished_at}
               onToggle={(seId, setNum) => toggle.mutate({ seId, setNum })}
               onSave={(seId, params) => cardioEdit.mutate({ seId, params })}
+              onDeleted={() => qc.invalidateQueries({ queryKey: ["session", sessionId] })}
             />
           );
         }
@@ -791,6 +847,10 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
                     >
                       ⏭️
                     </button>
+                    <ExerciseDeleteButton
+                      seId={ex.id}
+                      onDeleted={() => qc.invalidateQueries({ queryKey: ["session", sessionId] })}
+                    />
                   </>
                 )}
                 <span className="text-sm font-bold" style={{ color: "var(--color-primary-text)" }}>

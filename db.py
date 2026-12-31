@@ -333,6 +333,20 @@ def create_session_exercise(session_id, exercise_id, one_rep_max,
     return new_id
 
 
+def delete_session_exercise(se_id: int) -> bool:
+    """Delete a session_exercise row and recalculate session EXP."""
+    with _conn() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT session_id FROM session_exercises WHERE id = %s", (se_id,))
+        row = cur.fetchone()
+        if row is None:
+            return False
+        session_id = row["session_id"]
+        cur.execute("DELETE FROM session_exercises WHERE id = %s", (se_id,))
+    recalculate_session_exp(session_id)
+    return True
+
+
 def add_exercise_to_session(session_id: int, exercise_id: int) -> dict | None:
     """Add an exercise to an ongoing session, pulling ORM/weight history automatically."""
     with _conn() as conn:

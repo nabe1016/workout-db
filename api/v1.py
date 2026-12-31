@@ -288,6 +288,16 @@ def toggle_set(se_id: int):
     return jsonify(result)
 
 
+# ── DELETE /api/v1/session-exercises/:id ─────────────────────────────────────
+
+@bp.route("/session-exercises/<int:se_id>", methods=["DELETE"])
+def delete_session_exercise(se_id: int):
+    ok = db.delete_session_exercise(se_id)
+    if not ok:
+        return _err("not_found", "session exercise not found", 404)
+    return jsonify({"ok": True})
+
+
 # ── PATCH /api/v1/session-exercises/:id ──────────────────────────────────────
 # Unified quick-edit: handles 1RM, reps, load_mode, low_load_pct,
 # bench_angle, assist_weight, bar_weight, quality, pain_flag,
