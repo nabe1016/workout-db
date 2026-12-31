@@ -372,7 +372,7 @@ function ExerciseDeleteButton({
         style={{ color: "var(--color-danger)", cursor: "pointer" }}
         onClick={() => { setErrMsg(null); setConfirming(false); }}
       >
-        エラー ✕
+        {errMsg} ✕
       </span>
     );
   }
