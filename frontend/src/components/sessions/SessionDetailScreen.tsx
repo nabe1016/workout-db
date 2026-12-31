@@ -546,6 +546,7 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
   const router = useRouter();
   const [finishing, setFinishing] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editMode, setEditMode] = useState(false);
   const qc = useQueryClient();
   const { data, isLoading, isError, error, refetch } = useQuery<SessionDetailResponse>({
     queryKey: ["session", sessionId],
@@ -700,7 +701,18 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
             <span className="font-bold text-lg" style={{ color: "var(--color-primary-text)" }}>
               {totalExp.toLocaleString()} EXP
             </span>
-            {!session.finished_at && (
+            {session.finished_at ? (
+              <button
+                onClick={() => setEditMode((v) => !v)}
+                className="text-xs px-3 py-1.5 rounded-lg min-h-[36px] font-semibold"
+                style={{
+                  background: editMode ? "var(--color-accent)" : "var(--color-surface-high)",
+                  color: editMode ? "#000" : "var(--color-text-muted)",
+                }}
+              >
+                {editMode ? "完了" : "編集"}
+              </button>
+            ) : (
               <DeleteButton sessionId={sessionId} />
             )}
           </div>
@@ -728,7 +740,7 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
               key={ex.id}
               ex={ex}
               sessionId={sessionId}
-              finished={!!session.finished_at}
+              finished={!editMode && !!session.finished_at}
               onToggle={(seId, setNum) => toggle.mutate({ seId, setNum })}
               onSave={(seId, params) => cardioEdit.mutate({ seId, params })}
               onDeleted={() => qc.invalidateQueries({ queryKey: ["session", sessionId] })}
@@ -753,7 +765,7 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
                 </span>
                 <span className="ml-2 text-xs" style={{ color: "var(--color-text-muted)" }}>スキップ済み</span>
               </div>
-              {!session.finished_at && (
+              {(!session.finished_at || editMode) && (
                 <button
                   onClick={() => skipToggle.mutate(ex.id)}
                   disabled={skipToggle.isPending}
@@ -818,11 +830,13 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
                     >
                       ⏭️
                     </button>
-                    <ExerciseDeleteButton
-                      seId={ex.id}
-                      onDeleted={() => qc.invalidateQueries({ queryKey: ["session", sessionId] })}
-                    />
                   </>
+                )}
+                {(!session.finished_at || editMode) && (
+                  <ExerciseDeleteButton
+                    seId={ex.id}
+                    onDeleted={() => qc.invalidateQueries({ queryKey: ["session", sessionId] })}
+                  />
                 )}
                 <span className="text-sm font-bold" style={{ color: "var(--color-primary-text)" }}>
                   {(ex.exp_earned ?? 0).toLocaleString()} EXP
@@ -872,7 +886,7 @@ export function SessionDetailScreen({ sessionId }: { sessionId: number }) {
         );
       })}
 
-      {!data.session.finished_at && (
+      {(!data.session.finished_at || editMode) && (
         <button
           onClick={() => setShowAddModal(true)}
           className="w-full py-3 rounded-[var(--radius-card)] font-bold text-sm min-h-[44px] mt-2"
