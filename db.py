@@ -108,6 +108,9 @@ def ensure_schema():
         "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS cardio_rpm INTEGER",
         "ALTER TABLE exercises ADD COLUMN IF NOT EXISTS cardio_subtype TEXT",
         "ALTER TABLE session_exercises ADD COLUMN IF NOT EXISTS cardio_calories INTEGER",
+        # auto-classify existing cardio exercises by name
+        "UPDATE exercises SET cardio_subtype = 'treadmill' WHERE cardio_subtype IS NULL AND (name ILIKE '%ランニング%' OR name ILIKE '%トレッドミル%' OR name ILIKE '%ジョギング%')",
+        "UPDATE exercises SET cardio_subtype = 'bike' WHERE cardio_subtype IS NULL AND (name ILIKE '%バイク%' OR name ILIKE '%サイクル%' OR name ILIKE '%エアロバイク%')",
     ]
     with _conn() as conn:
         cur = conn.cursor()
