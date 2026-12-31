@@ -427,13 +427,6 @@ def update_session_exercise(se_id, session_id, exercise_id, one_rep_max,
     recalculate_session_exp(session_id)
 
 
-def delete_session_exercise(se_id: int, session_id: int) -> None:
-    with _conn() as conn:
-        cur = conn.cursor()
-        cur.execute("DELETE FROM session_exercises WHERE id = %s", (se_id,))
-    recalculate_session_exp(session_id)
-
-
 def bulk_delete_session_exercises(session_id: int, se_ids: list) -> None:
     if not se_ids:
         return
